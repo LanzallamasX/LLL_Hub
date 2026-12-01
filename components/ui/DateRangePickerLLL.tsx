@@ -6,6 +6,9 @@ import "react-day-picker/dist/style.css";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
+import { useHolidays } from "@/lib/holidays/useHolidays";
+import { holidayKindLabel } from "@/lib/holidays/argentina";
+
 export type BlockedRange = {
   from: Date;
   to: Date;
@@ -86,6 +89,17 @@ export default function DateRangePickerLLL({
   label = "",
   showLegend = true,
 }: Props) {
+  const [month, setMonth] = React.useState(() => value.from ?? selectedDates[0] ?? new Date());
+  const visibleStart = new Date(month.getFullYear(), month.getMonth(), 1);
+  visibleStart.setDate(visibleStart.getDate() - (visibleStart.getDay() + 6) % 7);
+  const visibleEnd = new Date(visibleStart);
+  visibleEnd.setDate(visibleEnd.getDate() + 41);
+  const years = [visibleStart, visibleEnd, value.from, value.to, ...selectedDates]
+    .filter((d): d is Date => Boolean(d)).map((d) => d.getFullYear());
+  const { items: monthHolidays, byDate, loading: holidaysLoading, error: holidaysError, retry } = useHolidays(Math.min(...years), Math.max(...years));
+  const holidayDays = React.useMemo(() => new Set([
+    ...(holidaysISO ?? []), ...monthHolidays.map((h) => h.date),
+  ]), [holidaysISO, monthHolidays]);
   const selectedRange: DateRange | undefined = value.from
     ? { from: value.from, to: value.to }
     : undefined;
@@ -106,7 +120,7 @@ export default function DateRangePickerLLL({
 
   const modifiers = React.useMemo(
     () => ({
-      holiday: (date: Date) => Boolean(holidaysISO?.has(toISO(date))),
+      holiday: (date: Date) => holidayDays.has(toISO(date)),
       pending: (date: Date) =>
         blockedRanges.some(
           (range) => range.status === "pendiente" && inRange(date, range)
@@ -120,7 +134,7 @@ export default function DateRangePickerLLL({
           (range) => range.status === "bloqueado" && inRange(date, range)
         ),
     }),
-    [holidaysISO, blockedRanges]
+    [holidayDays, blockedRanges]
   );
 
   const selectedDaysForChecks = React.useMemo(() => {
@@ -138,7 +152,7 @@ export default function DateRangePickerLLL({
   }, [isDiscrete, orderedSelectedDates, value.from, value.to]);
 
   const hasHolidaySelected = selectedDaysForChecks.some((date) =>
-    holidaysISO?.has(toISO(date))
+    holidayDays.has(toISO(date))
   );
   const hasBlockedSelected = selectedDaysForChecks.some((date) =>
     blockedRanges.some((range) => inRange(date, range))
@@ -218,6 +232,12 @@ export default function DateRangePickerLLL({
 
       {selectionMode === "range" ? (
         <DayPicker
+          month={month}
+          onMonthChange={setMonth}
+          labels={{ labelDayButton: (date) => {
+            const holiday = byDate.get(toISO(date));
+            return `${format(date, "EEEE d MMMM yyyy", { locale: es })}${holiday ? `: ${holidayKindLabel(holiday)} - ${holiday.localName}` : ""}`;
+          } }}
           mode="range"
           selected={selectedRange}
           onSelect={(next) => onChange({ from: next?.from, to: next?.to })}
@@ -241,6 +261,12 @@ export default function DateRangePickerLLL({
         />
       ) : selectionMode === "single" ? (
         <DayPicker
+          month={month}
+          onMonthChange={setMonth}
+          labels={{ labelDayButton: (date) => {
+            const holiday = byDate.get(toISO(date));
+            return `${format(date, "EEEE d MMMM yyyy", { locale: es })}${holiday ? `: ${holidayKindLabel(holiday)} - ${holiday.localName}` : ""}`;
+          } }}
           mode="single"
           selected={orderedSelectedDates[0]}
           onSelect={(next) => updateDiscreteDates(next ? [next] : [])}
@@ -263,6 +289,12 @@ export default function DateRangePickerLLL({
         />
       ) : (
         <DayPicker
+          month={month}
+          onMonthChange={setMonth}
+          labels={{ labelDayButton: (date) => {
+            const holiday = byDate.get(toISO(date));
+            return `${format(date, "EEEE d MMMM yyyy", { locale: es })}${holiday ? `: ${holidayKindLabel(holiday)} - ${holiday.localName}` : ""}`;
+          } }}
           mode="multiple"
           selected={orderedSelectedDates}
           onSelect={updateDiscreteDates}
@@ -286,6 +318,13 @@ export default function DateRangePickerLLL({
         />
       )}
 
+      <div className="mt-3 space-y-1 text-[11px] text-sky-200" aria-live="polite">
+        {holidaysLoading ? <p>Cargando feriados...</p> : null}
+        {holidaysError ? <p role="alert">{holidaysError} <button type="button" className="underline" onClick={retry}>Reintentar</button></p> : null}
+        {monthHolidays.filter((h) => h.date.startsWith(`${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`)).map((h) => (
+          <p key={h.date}><strong>{Number(h.date.slice(8))}: {h.localName}</strong> · {holidayKindLabel(h)}</p>
+        ))}
+      </div>
       {isDiscrete && orderedSelectedDates.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-1.5 border-t border-lll-border pt-3">
           {orderedSelectedDates.slice(0, 6).map((date) => (
@@ -318,7 +357,7 @@ export default function DateRangePickerLLL({
         <div className="mt-3 flex flex-wrap gap-2">
           {hasHolidaySelected ? (
             <span className="rounded-full border border-sky-400/25 bg-sky-400/[0.07] px-2.5 py-1 text-[10px] text-sky-200">
-              Incluye feriado
+              Incluye feriado o día no laborable
             </span>
           ) : null}
           {hasBlockedSelected ? (

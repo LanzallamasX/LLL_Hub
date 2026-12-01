@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useHolidays } from "@/lib/holidays/useHolidays";
 import { uploadPrescription } from "@/lib/supabase/prescriptions";
 import { prettySupabaseError } from "@/lib/supabase/errors";
 
@@ -82,7 +83,6 @@ type Props = {
   }>;
 
   ignoreAbsenceId?: string | null;
-  holidaysISO?: Set<string>;
 
   /** ✅ fecha de ingreso ISO YYYY-MM-DD (para antigüedad y otorgado anual) */
   startDateISO?: string | null;
@@ -224,7 +224,6 @@ export default function NewAbsenceModal({
   usageByKey,
   existingAbsences,
   ignoreAbsenceId,
-  holidaysISO,
   startDateISO,
   asOfISO,
 }: Props) {
@@ -241,6 +240,12 @@ export default function NewAbsenceModal({
   const [timeTo, setTimeTo] = useState(normalizeTime(initial?.timeTo));
   const [selectedDates, setSelectedDates] = useState<string[]>(
     initial?.from ? [initial.from] : []
+  );
+  const holidayYears = [from, to, ...selectedDates].filter(Boolean).map((d) => Number(d.slice(0, 4))).filter(Number.isFinite);
+  const baseHolidayYear = Number((asOfISO ?? "").slice(0, 4)) || new Date().getFullYear();
+  const { isoSet: holidaysISO, loading: holidaysLoading, error: holidaysError, retry: retryHolidays } = useHolidays(
+    holidayYears.length ? Math.min(...holidayYears) : baseHolidayYear,
+    holidayYears.length ? Math.max(...holidayYears) : baseHolidayYear
   );
   const [vacationDateMode, setVacationDateMode] = useState<"range" | "individual">(
     "range"
@@ -525,7 +530,7 @@ export default function NewAbsenceModal({
   }, [showNotificationSelector, ownersLoading, ownersLoadError, selectedOwnerIds.length]);
 
   const canSubmit = useMemo(() => {
-    if (isSubmitting) return false;
+    if (isSubmitting || holidaysLoading || holidaysError) return false;
     if (!dateRangeOk) return false;
     if (overlapAbsence) return false;
     if (blockedPeriodOverlap) return false;
@@ -538,6 +543,8 @@ export default function NewAbsenceModal({
     return true;
   }, [
     isSubmitting,
+    holidaysLoading,
+    holidaysError,
     dateRangeOk,
     overlapAbsence,
     blockedPeriodOverlap,
@@ -729,6 +736,8 @@ export default function NewAbsenceModal({
             <p className="mt-0.5 text-[13px] text-lll-text-soft">{subtitle}</p>
 
             <div className="mt-3 space-y-2">
+              {holidaysLoading ? <p className="text-xs text-lll-text-soft">Cargando feriados de las fechas seleccionadas...</p> : null}
+              {holidaysError ? <p role="alert" className="text-xs text-rose-200">{holidaysError} <button type="button" className="underline" onClick={retryHolidays}>Reintentar</button></p> : null}
               {submitError ? <Pill tone="danger">{submitError}</Pill> : null}
               {!submitError && blockedPeriodErrorMsg ? (
                 <Pill tone="danger">{blockedPeriodErrorMsg}</Pill>

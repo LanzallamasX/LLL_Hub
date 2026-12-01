@@ -6,8 +6,7 @@ function toDate00(iso: string) {
 }
 
 function toISODate(d: Date) {
-  // YYYY-MM-DD en UTC; como usamos T00:00:00 al crear, para Argentina no debería moverse de día
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 /**

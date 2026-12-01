@@ -29,7 +29,6 @@ import { computeUsageByBalanceKey } from "@/lib/balances/usage";
 import { useMyVacationBalance } from "@/lib/vacations/useMyVacationBalance";
 //import { toVacationInfoForModalAccumulated } from "@/lib/vacations/adapters";
 import { toVacationInfoForModal } from "@/lib/vacations/adapters";
-import { useHolidays } from "@/lib/holidays/useHolidays";
 
 import { supabase } from "@/lib/supabase/client";
 import {
@@ -137,8 +136,6 @@ function DashboardPageContent() {
   const [teamBirthdays, setTeamBirthdays] = useState<BirthdayCalendarItem[]>([]);
   const [birthdaysError, setBirthdaysError] = useState<string | null>(null);
 
-  const year = new Date().getFullYear();
-const { isoSet: holidaysISO } = useHolidays(year);
 
   const {
     absences,
@@ -597,7 +594,6 @@ const [startDateISO, setStartDateISO] = useState<string | null>(null);
     to: a.to,
   }))}
     ignoreAbsenceId={editing?.id ?? null}
-  holidaysISO={holidaysISO}
       startDateISO={startDateISO}
       asOfISO={vacAtISO}
 

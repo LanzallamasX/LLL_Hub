@@ -8,6 +8,9 @@ import { usePresence } from "@/components/ui/usePresence";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { getAbsenceTimeRangeLabel } from "@/lib/absences/timeRange";
 
+import { useHolidays } from "@/lib/holidays/useHolidays";
+import { holidayKindLabel } from "@/lib/holidays/argentina";
+
 type CalendarMode = "owner" | "user";
 
 export type BirthdayCalendarItem = {
@@ -143,6 +146,11 @@ export default function CalendarMonth({
       };
     });
   }, [viewYear, viewMonth]);
+
+  const { byDate: holidaysByDay, loading: holidaysLoading, error: holidaysError, retry: retryHolidays } = useHolidays(
+    daysGrid[0].date.getFullYear(), daysGrid[daysGrid.length - 1].date.getFullYear()
+  );
+  const selectedHoliday = selectedDate ? holidaysByDay.get(dayKey(selectedDate)) : undefined;
 
   const absencesByDay = useMemo(() => {
     const map = new Map<string, Absence[]>();
@@ -293,6 +301,7 @@ export default function CalendarMonth({
         >
           {daysGrid.map((cell) => {
             const key = dayKey(cell.date);
+            const holiday = holidaysByDay.get(key);
             const hits = absencesByDay.get(key) ?? [];
             const birthdayHits = birthdaysByDay.get(key) ?? [];
             const isWeekend = cell.date.getDay() === 0 || cell.date.getDay() === 6;
@@ -304,11 +313,12 @@ export default function CalendarMonth({
             const rejectedCount = hits.filter((h) => h.status === "rechazado").length;
 
             const tooltip =
-              total === 0 && birthdayHits.length === 0
+              total === 0 && birthdayHits.length === 0 && !holiday
                 ? cell.date.toLocaleDateString("es-AR")
                 : [
                     cell.date.toLocaleDateString("es-AR"),
                     "",
+                    ...(holiday ? [`${holidayKindLabel(holiday)}: ${holiday.localName}`] : []),
                     ...birthdayHits.map((birthday) => `🎂 Cumpleaños de ${birthday.name}`),
                     ...hits.map((absence) => {
                       const sensitive =
@@ -345,13 +355,14 @@ export default function CalendarMonth({
                     weekend: isWeekend,
                     today: isToday,
                   }),
+                  holiday ? "border-sky-400/40 bg-sky-400/[0.06]" : "",
                   total ? dayToneClass(hits) : "",
                   birthdayHits.length > 0
                     ? "border-fuchsia-400/45 bg-fuchsia-500/[0.055]"
                     : "",
                 ].join(" ")}
                 title={tooltip}
-                aria-label={`${cell.date.toLocaleDateString("es-AR")}: ${total} ausencia${total === 1 ? "" : "s"}, ${birthdayHits.length} cumpleaños`}
+                aria-label={`${holiday ? `${holidayKindLabel(holiday)}: ${holiday.localName}. ` : ""}${cell.date.toLocaleDateString("es-AR")}: ${total} ausencia${total === 1 ? "" : "s"}, ${birthdayHits.length} cumpleaños`}
                 onClick={() => openDay(cell.date)}
               >
                 <div
@@ -388,8 +399,14 @@ export default function CalendarMonth({
                   </div>
                 ) : null}
 
+                {holiday ? (
+                  <div className="mt-7 mb-2 text-[10px] leading-tight text-sky-200">
+                    <span className="block font-semibold">{holidayKindLabel(holiday)}</span>
+                    <span className="mt-0.5 block line-clamp-2">{holiday.localName}</span>
+                  </div>
+                ) : null}
                 {total > 0 || birthdayHits.length > 0 ? (
-                  <div className="mt-7 pr-1">
+                  <div className={holiday ? "mb-2 pr-1" : "mt-7 pr-1"}>
                     {birthdayHits.length > 0 ? (
                       <div className="truncate text-[11px] font-medium text-fuchsia-200">
                         🎂 {birthdayHits.map((birthday) => birthday.name).join(", ")}
@@ -430,6 +447,11 @@ export default function CalendarMonth({
           })}
         </div>
 
+        <div className="mt-3 text-xs text-sky-200">
+          {holidaysLoading ? "Cargando feriados..." : holidaysError ? (
+            <span role="alert">{holidaysError} <button type="button" className="underline" onClick={retryHolidays}>Reintentar</button></span>
+          ) : "Azul: feriado nacional o día no laborable. Seleccioná el día para ver el detalle."}
+        </div>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 border-t border-lll-border/70 pt-3 text-[11px] text-lll-text-soft">
           <div className="flex items-center gap-2">
             <span className="h-2 w-8 rounded-full overflow-hidden border border-lll-border bg-lll-bg">
@@ -516,12 +538,19 @@ export default function CalendarMonth({
 
       {/* body */}
       <div className="p-4">
-        {selectedHits.length === 0 && selectedBirthdays.length === 0 ? (
+        {selectedHits.length === 0 && selectedBirthdays.length === 0 && !selectedHoliday ? (
           <div className="rounded-2xl border border-lll-border bg-lll-bg-soft p-4 text-sm text-lll-text-soft">
             No hay ausencias ni cumpleaños para este día.
           </div>
         ) : (
           <div className="max-h-[60vh] overflow-auto space-y-2 pr-1">
+            {selectedHoliday ? (
+              <div className="rounded-2xl border border-sky-400/30 bg-sky-400/[0.07] p-3">
+                <p className="text-xs font-semibold text-sky-200">{holidayKindLabel(selectedHoliday)}</p>
+                <p className="mt-1 text-sm text-lll-text">{selectedHoliday.localName}</p>
+                {selectedHoliday.kind === "non_working" ? <p className="mt-1 text-xs text-lll-text-soft">Su adopción depende de la organización; no se excluye automáticamente del cómputo de días hábiles.</p> : null}
+              </div>
+            ) : null}
             {selectedBirthdays.map((birthday) => (
               <div
                 key={`birthday-${birthday.id}`}

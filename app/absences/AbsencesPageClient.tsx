@@ -31,7 +31,6 @@ import { fetchMyVacationBalance, type VacationBalance } from "@/lib/supabase/vac
 // ✅ adapter shared con Dashboard (evita duplicar lógica)
 import { toVacationInfoForModal } from "@/lib/vacations/adapters";
 
-import { useHolidays } from "@/lib/holidays/useHolidays";
 import { supabase } from "@/lib/supabase/client";
 import {
   fetchVacationPolicySettings,
@@ -128,9 +127,8 @@ export default function AbsencesPageClient() {
     };
   }, [isAuthed, vacModelParam]);
 
-  // ✅ Año “simulado” para feriados y cálculos por año
+  // Año de referencia para los cálculos de saldos
   const year = useMemo(() => yearFromISO(asOfISO), [asOfISO]);
-  const { isoSet: holidaysISO } = useHolidays(year);
 
   const refreshKeyRef = useRef<string | null>(null);
 
@@ -294,7 +292,7 @@ export default function AbsencesPageClient() {
     setEditing(null);
   }
 
-  
+
 async function handleSubmit(payload: NewAbsencePayload) {
   if (editing) {
     if (editing.status !== "pendiente") {
@@ -513,7 +511,6 @@ async function handleSubmit(payload: NewAbsencePayload) {
           to: a.to,
         }))}
         ignoreAbsenceId={editing?.id ?? null}
-        holidaysISO={holidaysISO}
         startDateISO={startDateISO}
         asOfISO={asOfISO}
       />
