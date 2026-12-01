@@ -53,24 +53,53 @@ test("2026 works offline; invalid years and provider failures are explicit", asy
   } finally { global.fetch = originalFetch; }
 });
 
-test("other years exclude regional and non-public entries", async () => {
+test("other years include optional days and Jueves Santo, but exclude regional observances", async () => {
   const originalFetch = global.fetch;
   global.fetch = async () => Response.json([
     { date: "2027-01-01", localName: "New year", global: true, types: ["Public"] },
     { date: "2027-02-01", localName: "Regional", global: false, types: ["Public"] },
     { date: "2027-03-01", localName: "Optional", global: true, types: ["Optional"] },
+    { date: "2027-03-02", localName: "Observance", global: true, types: ["Observance"] },
   ]);
   try {
     const result = await GET(new Request("http://localhost/api/holidays?year=2027"));
     assert.deepEqual((await result.json()).holidays,
-      [{ date: "2027-01-01", localName: "New year", kind: "holiday" }]);
+      [
+        { date: "2027-01-01", localName: "New year", kind: "holiday" },
+        { date: "2027-03-01", localName: "Optional", kind: "non_working", nonWorkingReason: "general" },
+        { date: "2027-03-25", localName: "Jueves Santo", kind: "non_working", nonWorkingReason: "religious" },
+      ]);
   } finally { global.fetch = originalFetch; }
+});
+
+test("Jueves Santo is calculated across years, independently of the provider", () => {
+  for (const [year, date] of [[2024, "2024-03-28"], [2025, "2025-04-17"],
+    [2026, "2026-04-02"], [2027, "2027-03-25"], [2028, "2028-04-13"]]) {
+    assert.equal(holidays.maundyThursday(year), date);
+  }
+  const day = holidays.withNonWorkingDays(2027, [])[0];
+  assert.equal(holidays.holidayKindLabel(day), "Día no laborable");
+  assert.equal(holidays.holidayKindLabel(holidays.holidays2026.find((h) => h.nonWorkingReason === "tourism")), "Día no laborable turístico");
+  assert.equal(countChargeableDays(day.date, day.date, "business_days", new Set()), 1);
+});
+
+test("coinciding dates retain both names and national holiday status without duplicates", async () => {
+  const result = await GET(new Request("http://localhost/api/holidays?year=2026"));
+  const { holidays: items } = await result.json();
+  const day = items.find((h) => h.date === "2026-04-02");
+  assert.equal(items.length, 20);
+  assert.ok(day.localName.includes("Malvinas"));
+  assert.ok(day.localName.includes("Jueves Santo"));
+  assert.equal(day.kind, "holiday");
+  assert.equal(holidays.holidayKindLabel(day), "Feriado nacional / Día no laborable");
+  assert.deepEqual(holidays.withNonWorkingDays(2026, items), items);
 });
 
 test("personal and team calendars render the holiday name and accessible detail", () => {
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
-  const holiday = holidays.holidays2026.find((h) => h.date === "2026-12-08");
+  for (const holiday of [holidays.holidays2026.find((h) => h.date === "2026-12-08"),
+    holidays.withNonWorkingDays(2027, [])[0]]) {
   const Calendar = load("components/dashboard/CalendarMonth.tsx", {
     "@/lib/absenceTypes": { getAbsenceTypeLabel: () => "Ausencia" },
     "@/lib/date": { formatAR: (s) => s, toDate00: (s) => new Date(`${s}T00:00:00`) },
@@ -82,12 +111,13 @@ test("personal and team calendars render the holiday name and accessible detail"
   }).default;
   for (const mode of ["owner", "user"]) {
     const html = renderToStaticMarkup(React.createElement(Calendar, {
-      absences: [], viewYear: 2026, viewMonth: 11, mode,
+      absences: [], viewYear: Number(holiday.date.slice(0, 4)), viewMonth: Number(holiday.date.slice(5, 7)) - 1, mode,
       onPrevMonth() {}, onNextMonth() {}, onToday() {},
     }));
     assert.ok(html.includes(holiday.localName));
-    assert.ok(html.includes(`aria-label="Feriado nacional: ${holiday.localName}.`));
+    assert.ok(html.includes(`aria-label="${holidays.holidayKindLabel(holiday)}: ${holiday.localName}.`));
     assert.ok(html.includes("border-sky-400/40"));
+  }
   }
 });
 
