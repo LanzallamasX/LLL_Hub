@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBalanceAmount } from "@/lib/balances/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -646,7 +647,7 @@ export default function BalancesPage() {
                           <p className="truncate text-sm font-semibold leading-tight">{s.label}</p>
                         </div>
                         <p className="mt-1.5 pl-4 text-[11px] text-lll-text-soft">
-                          {s.allowance == null ? "Sin límite definido" : `Cupo total: ${s.allowance}${unit}`}
+                          {s.allowance == null ? "Sin límite definido" : `Cupo total: ${formatBalanceAmount(s.allowance)}${unit}`}
                         </p>
                         {s.balanceKey === "VACATION_DAYS" && seniorityLabel ? (
                           <p className="mt-1 pl-4 text-[11px] text-lll-text-soft">
@@ -658,7 +659,7 @@ export default function BalancesPage() {
                       <div className="shrink-0 text-right">
                         <p className="text-[10px] uppercase tracking-[0.08em] text-lll-text-soft">Disponible</p>
                         <p className="mt-1 text-lg font-semibold leading-none text-emerald-200">
-                          {s.available == null ? "—" : s.available}{s.balanceKey === "LIC_PROLONGED_HEALTH_HOURS" && s.used + s.reserved > 24 ? <span className="block text-red-300 text-xs">{`Superaste el cupo de referencia por ${s.used + s.reserved - 24} horas. Las horas adicionales quedan sujetas a aprobación.`}</span> : null}
+                          {s.available == null ? "—" : formatBalanceAmount(s.available)}{s.balanceKey === "LIC_PROLONGED_HEALTH_HOURS" && s.used + s.reserved > 24 ? <span className="block text-red-300 text-xs">{`Superaste el cupo de referencia por ${formatBalanceAmount(s.used + s.reserved - 24)} horas. Las horas adicionales quedan sujetas a aprobación.`}</span> : null}
                           {s.allowance == null ? null : (
                             <span className="ml-1 text-[10px] font-medium text-lll-text-soft">
                               {unit}
@@ -712,7 +713,7 @@ export default function BalancesPage() {
                         <span className="rounded-full border border-lll-border bg-lll-bg-softer px-2.5 py-1 text-[10px] text-lll-text-soft">
                           {selected.allowance == null
                             ? "Sin límite"
-                            : `Cupo ${selected.allowance}${fmtUnit(selected.unit)}`}
+                            : `Cupo ${formatBalanceAmount(selected.allowance)}${fmtUnit(selected.unit)}`}
                         </span>
                         {seniorityLabel ? (
                           <span className="rounded-full border border-cyan-400/25 bg-cyan-400/[0.08] px-2.5 py-1 text-[10px] text-cyan-100">
@@ -729,19 +730,19 @@ export default function BalancesPage() {
                       <p className="mt-1 text-lg font-semibold leading-tight text-emerald-200">
                         {selected.available == null
                           ? "—"
-                          : `${selected.available}${fmtUnit(selected.unit)}`}
+                          : `${formatBalanceAmount(selected.available)}${fmtUnit(selected.unit)}`}
                       </p>
                     </div>
                     <div className="min-w-0 rounded-xl border border-rose-400/20 bg-rose-400/[0.06] px-3 py-2.5 lg:min-w-24">
                       <p className="truncate text-[10px] uppercase tracking-[0.08em] text-rose-100/70">Usado</p>
                       <p className="mt-1 text-lg font-semibold leading-tight text-rose-200">
-                        {selected.used}{fmtUnit(selected.unit)}
+                        {formatBalanceAmount(selected.used)}{fmtUnit(selected.unit)}
                       </p>
                     </div>
                     <div className="min-w-0 rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-3 py-2.5 lg:min-w-24">
                       <p className="truncate text-[10px] uppercase tracking-[0.08em] text-amber-100/70">Reservado</p>
                       <p className="mt-1 text-lg font-semibold leading-tight text-amber-200">
-                        {selected.reserved}{fmtUnit(selected.unit)}
+                        {formatBalanceAmount(selected.reserved)}{fmtUnit(selected.unit)}
                       </p>
                     </div>
                   </div>

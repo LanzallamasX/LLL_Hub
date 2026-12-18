@@ -955,6 +955,7 @@ export default function NewAbsenceModal({
                 {isHourUnit ? (
                   <div className="space-y-3">
                     <DateRangePickerLLL
+                      showTeamAbsences
                       holidaysISO={holidaysISO}
                       blockedRanges={blockedRanges}
                       selectionMode="single"
@@ -1089,6 +1090,7 @@ export default function NewAbsenceModal({
 
                     <div className="mt-2">
                       <DateRangePickerLLL
+                        showTeamAbsences
                         holidaysISO={holidaysISO}
                         blockedRanges={blockedRanges}
                         selectionMode={

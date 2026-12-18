@@ -15,6 +15,9 @@ import {
 import { SearchField } from "@/components/ui/SearchField";
 import { SectionCard } from "@/components/ui/SectionCard";
 import AbsenceConversation from "@/components/dashboard/AbsenceConversation";
+import AbsenceRescheduling from "@/components/dashboard/AbsenceRescheduling";
+import { findTeamOverlaps } from "@/lib/absences/overlap";
+import { needsOwnerReview, pendingReschedule, sortRequestsByActivity } from "@/lib/absences/requestQueue";
 import PrescriptionLink from "@/components/dashboard/PrescriptionLink";
 import { useAbsences } from "@/contexts/AbsencesContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -56,6 +59,7 @@ export default function OwnerDashboardPageClient() {
     loadAllAbsences,
     hasLoadedAllAbsences,
     setAbsenceStatus,
+    error: absencesError,
   } = useAbsences();
 
   const [filter, setFilter] = useState<"pendiente" | "todas">("pendiente");
@@ -102,7 +106,7 @@ export default function OwnerDashboardPageClient() {
     let items =
       filter === "todas"
         ? absences
-        : absences.filter((a) => a.status === "pendiente");
+        : absences.filter(needsOwnerReview);
 
     if (q) {
       items = items.filter((a) => {
@@ -111,7 +115,7 @@ export default function OwnerDashboardPageClient() {
       });
     }
 
-    return [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return sortRequestsByActivity(items);
   }, [absences, filter, query]);
 
   const statusCounts = useMemo(
@@ -137,16 +141,23 @@ export default function OwnerDashboardPageClient() {
     next: AbsenceStatus,
     current: AbsenceStatus
   ) {
-    if (next === "rechazado" && current === "pendiente") {
-      const ok = window.confirm(
-        "¿Confirmás que querés rechazar esta solicitud?"
-      );
-      if (!ok) return;
+    let reason: string | undefined;
+    if (next === "rechazado") {
+      const answer = window.prompt("Indicá el motivo del rechazo (hasta 2000 caracteres):");
+      if (answer === null) return;
+      reason = answer.trim();
+      if (!reason || reason.length > 2000) {
+        window.alert("El motivo es obligatorio y debe tener hasta 2000 caracteres.");
+        return;
+      }
     }
+    if (next === "pendiente" && current === "aprobado" && !window.confirm("Esto retira la aprobación actual. Para cambiar fechas conservando la aprobación, usá Solicitar reprogramación. ¿Continuar?")) return;
 
     try {
       setBusyId(id);
-      await Promise.resolve(setAbsenceStatus(id, next));
+      await setAbsenceStatus(id, next, reason);
+    } catch {
+      // The context displays the server error above the list.
     } finally {
       setBusyId(null);
     }
@@ -283,10 +294,13 @@ export default function OwnerDashboardPageClient() {
           </div>
         )}
 
+        {absencesError && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">{absencesError}</p>}
         {contentLoaded && visibleItems.map((a) => {
           const s = statusUI(a.status as AbsenceStatus);
           const isBusy = busyId === a.id;
           const timeRangeLabel = getAbsenceTimeRangeLabel(a);
+          const reschedule = pendingReschedule(a);
+          const teamOverlaps = a.status === "rechazado" ? [] : findTeamOverlaps(absences, a);
           const initials = (a.userName || "Usuario")
             .split(/\s+/)
             .filter(Boolean)
@@ -313,6 +327,7 @@ export default function OwnerDashboardPageClient() {
                     <div className="flex flex-wrap items-start gap-3">
                       <p className="truncate font-semibold">{a.userName}</p>
 
+                      {reschedule && <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[12px] font-semibold text-amber-200">Reprogramación pendiente</span>}
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold ${s.badge}`}
                       >
@@ -413,7 +428,7 @@ export default function OwnerDashboardPageClient() {
                         Acción tomada
                       </span>
 
-                      <button
+                      {!reschedule && <button
                         onClick={() =>
                           changeStatus(
                             a.id,
@@ -431,13 +446,17 @@ export default function OwnerDashboardPageClient() {
                       >
                         <AppIcon name="clock" className="mr-1 inline h-4 w-4" />
                         Marcar pendiente
-                      </button>
+                      </button>}
                     </div>
                   )}
                 </div>
               </div>
 
+              {teamOverlaps.length > 0 && <p className="mt-3 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">
+                Coincide con ausencias de {Array.from(new Set(teamOverlaps.map((other) => other.userName))).join(", ")}. Es una advertencia y no impide aprobar.
+              </p>}
               {a.prescriptionPath ? <PrescriptionLink path={a.prescriptionPath} /> : null}
+              <AbsenceRescheduling absence={a} owner />
               <AbsenceConversation absence={a} defaultOpen={focusId === a.id} />
             </div>
           );

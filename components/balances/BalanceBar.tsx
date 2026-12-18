@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBalanceAmount } from "@/lib/balances/format";
 import type { PolicyUnit } from "@/lib/absencePolicies";
 
 function fmtUnit(unit: PolicyUnit) {
@@ -32,7 +33,7 @@ export default function BalanceBar({
     return (
       <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-dashed border-lll-border bg-white/[0.015] px-2.5 py-2 text-[10px] text-lll-text-soft">
         <span>Sin límite definido</span>
-        <span>{used + reserved}{fmtUnit(unit)} registrados</span>
+        <span>{formatBalanceAmount(used + reserved)}{fmtUnit(unit)} registrados</span>
       </div>
     );
   }
@@ -48,7 +49,7 @@ export default function BalanceBar({
     <div className="mt-3">
       <div
         className="h-1.5 w-full overflow-hidden rounded-full bg-lll-bg border border-lll-border"
-        aria-label={`Usado ${used}${fmtUnit(unit)}, reservado ${reserved}${fmtUnit(unit)}, disponible ${av}${fmtUnit(unit)}`}
+        aria-label={`Usado ${formatBalanceAmount(used)}${fmtUnit(unit)}, reservado ${formatBalanceAmount(reserved)}${fmtUnit(unit)}, disponible ${formatBalanceAmount(av)}${fmtUnit(unit)}`}
       >
         <div className="lll-progress-reveal h-full flex">
           <div
@@ -69,15 +70,15 @@ export default function BalanceBar({
       <div className="mt-2 grid grid-cols-3 gap-2 text-[10px] text-lll-text-soft">
         <span className="flex items-center gap-1.5 truncate">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400" />
-          {used}{fmtUnit(unit)} usado
+          {formatBalanceAmount(used)}{fmtUnit(unit)} usado
         </span>
         <span className="flex items-center justify-center gap-1.5 truncate">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
-          {reserved}{fmtUnit(unit)} reservado
+          {formatBalanceAmount(reserved)}{fmtUnit(unit)} reservado
         </span>
         <span className="flex items-center justify-end gap-1.5 truncate">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-          {av}{fmtUnit(unit)} libre
+          {formatBalanceAmount(av)}{fmtUnit(unit)} libre
         </span>
       </div>
     </div>

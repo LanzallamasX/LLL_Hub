@@ -7,10 +7,43 @@ import type { LicenseSubtype } from "@/lib/absencePolicies"; // ✅ NUEVO
 
 export type AbsenceStatus = "pendiente" | "aprobado" | "rechazado";
 
+export type AbsenceReschedule = {
+  id: string;
+  absence_id: string;
+  original_from: string;
+  original_to: string;
+  date_from: string;
+  date_to: string;
+  reason: string;
+  status: AbsenceStatus;
+  decision_reason: string | null;
+  created_at: string;
+};
+
+export async function requestAbsenceReschedule(absence: Absence, from: string, to: string, reason: string): Promise<AbsenceReschedule> {
+  if (absence.status !== "aprobado") throw new Error("Solo se pueden reprogramar solicitudes aprobadas.");
+  if (from === absence.from && to === absence.to) throw new Error("Elegí fechas diferentes a las aprobadas.");
+  if (!reason.trim() || reason.trim().length > 2000) throw new Error("Indicá un motivo de hasta 2000 caracteres.");
+  const { data, error } = await supabase.rpc("request_absence_reschedule", {
+    p_absence_id: absence.id, p_from: from, p_to: to, p_reason: reason.trim(),
+  });
+  if (error) throw error;
+  if (!data?.id || data.absence_id !== absence.id || data.status !== "pendiente"
+    || data.date_from !== from || data.date_to !== to) {
+    throw new Error("No se pudo confirmar que el pedido quedó guardado. Actualizá tus solicitudes antes de volver a enviarlo.");
+  }
+  return data as AbsenceReschedule;
+}
+
 const ABSENCE_SELECT_WITH_DECIDER = `
   *,
   decided_by_profile:profiles!absences_decided_by_fkey(full_name,email)
 `;
+
+function isMissingReschedules(error: { code?: string; message?: string }) {
+  return ["PGRST200", "PGRST205", "42P01"].includes(error.code ?? "")
+    && (error.message ?? "").includes("absence_reschedules");
+}
 
 export type ProfileLite = {
   full_name: string | null;
@@ -18,6 +51,8 @@ export type ProfileLite = {
 };
 
 export type AbsenceRow = {
+  rejection_reason?: string | null;
+  reschedules?: AbsenceReschedule[];
   id: string;
 
   user_id: string;
@@ -48,6 +83,9 @@ export type AbsenceRow = {
 
 // Tu modelo “frontend”
 export type Absence = {
+  reschedulingAvailable?: boolean;
+  rejectionReason?: string | null;
+  reschedules?: AbsenceReschedule[];
   id: string;
   userId: string;
   userName: string;
@@ -107,6 +145,8 @@ export function mapRowToAbsence(
   r: AbsenceRow & { decided_by_profile?: ProfileLite | null }
 ): Absence {
   return {
+    rejectionReason: r.rejection_reason,
+    reschedules: r.reschedules ?? [],
     id: r.id,
     userId: r.user_id,
     userName: r.user_name,
@@ -133,25 +173,35 @@ export function mapRowToAbsence(
 }
 
 export async function listMyAbsences(userId: string): Promise<Absence[]> {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("absences")
     //.select(ABSENCE_SELECT_WITH_DECIDER)
-    .select("*")
+    .select("*, reschedules:absence_reschedules(*)")
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
 
+  const unavailable = error ? isMissingReschedules(error) : false;
+  if (unavailable) {
+    ({ data, error } = await supabase.from("absences").select("*")
+      .eq("user_id", userId).order("created_at", { ascending: false }));
+  }
   if (error) throw error;
-  return ((data ?? []) as AbsenceRow[]).map((row) => mapRowToAbsence(row));
+  return ((data ?? []) as AbsenceRow[]).map((row) => ({ ...mapRowToAbsence(row), reschedulingAvailable: !unavailable }));
 }
 
 export async function listAllAbsencesForOwner(): Promise<Absence[]> {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("absences")
-    .select(ABSENCE_SELECT_WITH_DECIDER)
+    .select(`${ABSENCE_SELECT_WITH_DECIDER}, reschedules:absence_reschedules(*)`)
     .order("created_at", { ascending: false });
 
+  const unavailable = error ? isMissingReschedules(error) : false;
+  if (unavailable) {
+    ({ data, error } = await supabase.from("absences").select(ABSENCE_SELECT_WITH_DECIDER)
+      .order("created_at", { ascending: false }));
+  }
   if (error) throw error;
-  return ((data ?? []) as AbsenceRow[]).map((row) => mapRowToAbsence(row));
+  return ((data ?? []) as AbsenceRow[]).map((row) => ({ ...mapRowToAbsence(row), reschedulingAvailable: !unavailable }));
 }
 
 export async function createAbsence(input: CreateAbsenceInput): Promise<Absence> {
@@ -213,7 +263,8 @@ export async function updateAbsenceStatus(
 
 export async function updateAbsenceStatus(
   id: string,
-  status: AbsenceStatus
+  status: AbsenceStatus,
+  reason?: string
 ): Promise<Absence> {
   const {
     data: { session },
@@ -224,13 +275,12 @@ export async function updateAbsenceStatus(
   const res = await fetch("/api/absences/approve", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ id, status }),
+    body: JSON.stringify({ id, status, reason }),
   });
 
   if (!res.ok) {
-    const text = await res.text();
-    console.error("API ERROR:", text);
-    throw new Error("Error updating absence status");
+    const body = await res.json();
+    throw new Error(body.error ?? "Error actualizando el estado");
   }
 
   const { absence } = await res.json();
@@ -295,8 +345,8 @@ export async function approveAbsence(
   return mapRowToAbsence(absence);
 }
 
-export async function rejectAbsence(id: string) {
-  return updateAbsenceStatus(id, "rechazado");
+export async function rejectAbsence(id: string, reason?: string) {
+  return updateAbsenceStatus(id, "rechazado", reason);
 }
 
 export async function updateAbsence(id: string, input: UpdateAbsenceInput): Promise<Absence> {

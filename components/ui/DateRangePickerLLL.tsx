@@ -1,13 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { DayPicker, type DateRange, type Matcher } from "react-day-picker";
+import { DayPicker, DayButton, type DayButtonProps, type DateRange, type Matcher } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 
 import { useHolidays } from "@/lib/holidays/useHolidays";
 import { holidayKindLabel } from "@/lib/holidays/argentina";
+import { useTeamAvailability } from "@/lib/absences/useTeamAvailability";
+import { describeTeamAbsence, teamAbsencesOnDate } from "@/lib/absences/teamAvailability";
 
 export type BlockedRange = {
   from: Date;
@@ -17,6 +19,7 @@ export type BlockedRange = {
 };
 
 type Props = {
+  showTeamAbsences?: boolean;
   holidaysISO?: Set<string>;
   blockedRanges?: BlockedRange[];
   value: { from?: Date; to?: Date };
@@ -45,6 +48,16 @@ function sortDates(dates: Date[]) {
   return [...dates].sort((left, right) => left.getTime() - right.getTime());
 }
 
+function AvailabilityDayButton(props: DayButtonProps) {
+  return <DayButton {...props} title={props["aria-label"]}>
+    {props.children}
+    {(props.modifiers.teamHomeOffice || props.modifiers.teamAway) && <span aria-hidden="true" className="pointer-events-none absolute bottom-1 flex gap-1">
+      {props.modifiers.teamHomeOffice && <span className="h-1 w-1 rounded-full bg-cyan-300" />}
+      {props.modifiers.teamAway && <span className="h-1 w-1 rounded-full bg-violet-300" />}
+    </span>}
+  </DayButton>;
+}
+
 const calendarClassNames = {
   root: "relative w-full",
   months: "w-full",
@@ -63,7 +76,7 @@ const calendarClassNames = {
   week: "grid grid-cols-7",
   day: "relative p-0 text-center",
   day_button:
-    "mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.05] bg-white/[0.015] text-[12px] text-lll-text outline-none transition hover:border-white/[0.12] hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-lll-accent-alt/50",
+    "relative mx-auto flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.05] bg-white/[0.015] text-[12px] text-lll-text outline-none transition hover:border-white/[0.12] hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-lll-accent-alt/50",
   today: "[&>button]:border-lll-accent-alt/50 [&>button]:text-lll-accent-alt",
   selected:
     "[&>button]:border-lll-accent-alt/55 [&>button]:bg-lll-accent-alt/15 [&>button]:font-semibold [&>button]:text-lll-text",
@@ -77,6 +90,7 @@ const calendarClassNames = {
 };
 
 export default function DateRangePickerLLL({
+  showTeamAbsences = false,
   holidaysISO,
   blockedRanges = [],
   value,
@@ -94,6 +108,8 @@ export default function DateRangePickerLLL({
   visibleStart.setDate(visibleStart.getDate() - (visibleStart.getDay() + 6) % 7);
   const visibleEnd = new Date(visibleStart);
   visibleEnd.setDate(visibleEnd.getDate() + 41);
+  const team = useTeamAvailability(showTeamAbsences, toISO(visibleStart), toISO(visibleEnd));
+  const [inspectedDay, setInspectedDay] = React.useState<string | null>(null);
   const years = [visibleStart, visibleEnd, value.from, value.to, ...selectedDates]
     .filter((d): d is Date => Boolean(d)).map((d) => d.getFullYear());
   const { items: monthHolidays, byDate, loading: holidaysLoading, error: holidaysError, retry } = useHolidays(Math.min(...years), Math.max(...years));
@@ -121,6 +137,8 @@ export default function DateRangePickerLLL({
   const modifiers = React.useMemo(
     () => ({
       holiday: (date: Date) => holidayDays.has(toISO(date)),
+      teamHomeOffice: (date: Date) => teamAbsencesOnDate(team.items, toISO(date)).some((a) => a.type === "home_office"),
+      teamAway: (date: Date) => teamAbsencesOnDate(team.items, toISO(date)).some((a) => a.type !== "home_office"),
       pending: (date: Date) =>
         blockedRanges.some(
           (range) => range.status === "pendiente" && inRange(date, range)
@@ -134,7 +152,7 @@ export default function DateRangePickerLLL({
           (range) => range.status === "bloqueado" && inRange(date, range)
         ),
     }),
-    [holidayDays, blockedRanges]
+    [holidayDays, blockedRanges, team.items]
   );
 
   const selectedDaysForChecks = React.useMemo(() => {
@@ -166,6 +184,15 @@ export default function DateRangePickerLLL({
   function updateDiscreteDates(next: Date[] | undefined) {
     onSelectedDatesChange?.(sortDates(next ?? []));
   }
+
+  const dayLabels = { labelDayButton: (date: Date) => {
+    const iso = toISO(date);
+    const holiday = byDate.get(iso);
+    const colleagues = teamAbsencesOnDate(team.items, iso);
+    return `${format(date, "EEEE d MMMM yyyy", { locale: es })}${holiday ? `: ${holidayKindLabel(holiday)} - ${holiday.localName}` : ""}${colleagues.length ? `. Equipo: ${colleagues.map(describeTeamAbsence).join("; ")}` : ""}`;
+  } };
+  const inspectedAbsences = inspectedDay ? teamAbsencesOnDate(team.items, inspectedDay) : [];
+  const selectedColleagues = team.items.filter((a) => selectedDaysForChecks.some((date) => a.date_from <= toISO(date) && a.date_to >= toISO(date)));
 
   return (
     <div className="rounded-2xl border border-lll-border bg-lll-bg-soft p-3 sm:p-4">
@@ -234,10 +261,11 @@ export default function DateRangePickerLLL({
         <DayPicker
           month={month}
           onMonthChange={setMonth}
-          labels={{ labelDayButton: (date) => {
-            const holiday = byDate.get(toISO(date));
-            return `${format(date, "EEEE d MMMM yyyy", { locale: es })}${holiday ? `: ${holidayKindLabel(holiday)} - ${holiday.localName}` : ""}`;
-          } }}
+          labels={dayLabels}
+          components={{ DayButton: AvailabilityDayButton }}
+          onDayMouseEnter={(date) => setInspectedDay(toISO(date))}
+          onDayFocus={(date) => setInspectedDay(toISO(date))}
+          onDayClick={(date) => setInspectedDay(toISO(date))}
           mode="range"
           selected={selectedRange}
           onSelect={(next) => onChange({ from: next?.from, to: next?.to })}
@@ -263,10 +291,11 @@ export default function DateRangePickerLLL({
         <DayPicker
           month={month}
           onMonthChange={setMonth}
-          labels={{ labelDayButton: (date) => {
-            const holiday = byDate.get(toISO(date));
-            return `${format(date, "EEEE d MMMM yyyy", { locale: es })}${holiday ? `: ${holidayKindLabel(holiday)} - ${holiday.localName}` : ""}`;
-          } }}
+          labels={dayLabels}
+          components={{ DayButton: AvailabilityDayButton }}
+          onDayMouseEnter={(date) => setInspectedDay(toISO(date))}
+          onDayFocus={(date) => setInspectedDay(toISO(date))}
+          onDayClick={(date) => setInspectedDay(toISO(date))}
           mode="single"
           selected={orderedSelectedDates[0]}
           onSelect={(next) => updateDiscreteDates(next ? [next] : [])}
@@ -291,10 +320,11 @@ export default function DateRangePickerLLL({
         <DayPicker
           month={month}
           onMonthChange={setMonth}
-          labels={{ labelDayButton: (date) => {
-            const holiday = byDate.get(toISO(date));
-            return `${format(date, "EEEE d MMMM yyyy", { locale: es })}${holiday ? `: ${holidayKindLabel(holiday)} - ${holiday.localName}` : ""}`;
-          } }}
+          labels={dayLabels}
+          components={{ DayButton: AvailabilityDayButton }}
+          onDayMouseEnter={(date) => setInspectedDay(toISO(date))}
+          onDayFocus={(date) => setInspectedDay(toISO(date))}
+          onDayClick={(date) => setInspectedDay(toISO(date))}
           mode="multiple"
           selected={orderedSelectedDates}
           onSelect={updateDiscreteDates}
@@ -318,6 +348,22 @@ export default function DateRangePickerLLL({
         />
       )}
 
+      {showTeamAbsences && <div className="mt-3 space-y-2 text-xs" aria-live="polite">
+        {team.loading && <p className="text-lll-text-soft">Cargando disponibilidad del equipo…</p>}
+        {team.error && <p role="alert" className="text-amber-200">{team.error} Podés continuar con tu solicitud. <button type="button" className="underline" onClick={team.retry}>Reintentar</button></p>}
+        {!team.loading && !team.error && <>
+          <p className="text-lll-text-soft">Las marcas del equipo son informativas y no bloquean fechas. Tocá un día para ver el detalle.</p>
+          {inspectedAbsences.length > 0 && <div className="space-y-1 rounded-xl border border-lll-border p-3">
+            <p className="font-semibold">Equipo · {format(new Date(`${inspectedDay}T00:00:00`), "d MMM yyyy", { locale: es })}</p>
+            {inspectedAbsences.map((a) => <p key={a.id}>{describeTeamAbsence(a)}</p>)}
+          </div>}
+          {selectedColleagues.length > 0 && <div className="space-y-1 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] p-3 text-amber-200">
+            <p className="font-semibold">Tus fechas coinciden con solicitudes del equipo:</p>
+            {selectedColleagues.map((a) => <p key={a.id}>{describeTeamAbsence(a)} · {format(new Date(`${a.date_from}T00:00:00`), "d MMM", { locale: es })} → {format(new Date(`${a.date_to}T00:00:00`), "d MMM", { locale: es })}</p>)}
+            <p>Podés enviar la solicitud; el owner evaluará la coincidencia.</p>
+          </div>}
+        </>}
+      </div>}
       <div className="mt-3 space-y-1 text-[11px] text-sky-200" aria-live="polite">
         {holidaysLoading ? <p>Cargando feriados...</p> : null}
         {holidaysError ? <p role="alert">{holidaysError} <button type="button" className="underline" onClick={retry}>Reintentar</button></p> : null}
@@ -376,6 +422,10 @@ export default function DateRangePickerLLL({
 
       {showLegend ? (
         <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 border-t border-lll-border pt-3 text-[10px] text-lll-text-soft">
+          {showTeamAbsences && <>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-cyan-300" /> Home office del equipo</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-300" /> Otras ausencias del equipo</span>
+          </>}
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full bg-emerald-400" /> Aprobado
           </span>

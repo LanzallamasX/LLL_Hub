@@ -110,5 +110,16 @@ export function useMyVacationBalance(
     void reload();
   }, [cacheKey, enabled, reload]);
 
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => { void reload(); };
+    window.addEventListener("absences:changed", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("absences:changed", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [enabled, reload]);
+
   return { data, loading, refreshing, error, reload };
 }

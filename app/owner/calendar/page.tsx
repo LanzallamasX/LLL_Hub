@@ -24,6 +24,7 @@ import { getAbsenceTypeLabel } from "@/lib/absenceTypes";
 import { getAbsenceTimeRangeLabel } from "@/lib/absences/timeRange";
 import { formatAR, toDate00 } from "@/lib/date";
 import type { Absence } from "@/lib/supabase/absences";
+import { needsOwnerReview, pendingReschedule, sortRequestsByActivity } from "@/lib/absences/requestQueue";
 import { listProfiles, type ProfileRow } from "@/lib/supabase/profilesAdmin";
 
 function isDateInRange(day: Date, fromISO: string, toISO: string) {
@@ -108,12 +109,12 @@ function AbsenceMiniRow({
       <div className="flex shrink-0 items-center gap-2">
         <span
           className={`rounded-full border px-2 py-0.5 text-[10px] ${
-            absence.status === "pendiente"
+            needsOwnerReview(absence)
               ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
               : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
           }`}
         >
-          {absence.status === "pendiente" ? "Pendiente" : "Aprobada"}
+          {pendingReschedule(absence) ? "Reprogramación pendiente" : absence.status === "pendiente" ? "Pendiente" : "Aprobada"}
         </span>
         <AppIcon
           name="arrowRight"
@@ -333,7 +334,7 @@ export default function OwnerCalendarPage() {
   }, [birthdays, today]);
 
   const pending = useMemo(
-    () => teamAbsences.filter((absence) => absence.status === "pendiente"),
+    () => sortRequestsByActivity(teamAbsences.filter(needsOwnerReview)),
     [teamAbsences]
   );
 

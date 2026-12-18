@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBalanceAmount } from "@/lib/balances/format";
 import React, { useMemo } from "react";
 import type { BalanceKey } from "@/lib/absencePolicies";
 import { POLICIES } from "@/lib/absencePolicies";
@@ -189,7 +190,7 @@ export default function BalancesSummary({
                       : "bg-lll-bg-soft border-lll-border text-lll-text-soft"
                 }`}
               >
-                {it.available} {unitLabel(it.unit, it.available)} disp.
+                {formatBalanceAmount(it.available)} {unitLabel(it.unit, it.available)} disp.
               </span>
             </div>
 
@@ -210,14 +211,14 @@ export default function BalancesSummary({
 
               <div className="mt-2 flex items-center justify-between text-[12px] text-lll-text-soft">
                 <span>
-                  Cupo: <span className="text-lll-text">{it.allowance}</span> {unitLabel(it.unit, it.allowance)}
+                  Cupo: <span className="text-lll-text">{formatBalanceAmount(it.allowance)}</span> {unitLabel(it.unit, it.allowance)}
                 </span>
                 <span>
-                  Usado: <span className="text-lll-text">{it.used}</span> {unitLabel(it.unit, it.used)}
+                  Usado: <span className="text-lll-text">{formatBalanceAmount(it.used)}</span> {unitLabel(it.unit, it.used)}
                 </span>
                 {it.reserved > 0 ? (
                   <span>
-                    Reservado: <span className="text-lll-text">{it.reserved}</span> {unitLabel(it.unit, it.reserved)}
+                    Reservado: <span className="text-lll-text">{formatBalanceAmount(it.reserved)}</span> {unitLabel(it.unit, it.reserved)}
                   </span>
                 ) : null}
               </div>

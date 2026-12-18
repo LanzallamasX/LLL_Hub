@@ -22,6 +22,8 @@ import {
 
 import { buildDeductionFromAbsence } from "@/lib/absenceDeductions";
 import { useAuth } from "@/contexts/AuthContext";
+import { needsOwnerReview } from "@/lib/absences/requestQueue";
+import { watchAbsenceChanges } from "@/lib/absences/refresh";
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (
@@ -57,8 +59,8 @@ type AbsencesContextValue = {
   deleteAbsence: (id: string) => Promise<void>; // ✅ NUEVO
 
   approveAbsence: (id: string) => Promise<void>;
-  rejectAbsence: (id: string) => Promise<void>;
-  setAbsenceStatus: (id: string, status: AbsenceStatus) => Promise<void>;
+  rejectAbsence: (id: string, reason?: string) => Promise<void>;
+  setAbsenceStatus: (id: string, status: AbsenceStatus, reason?: string) => Promise<void>;
 
   reset: () => void;
 };
@@ -66,7 +68,7 @@ type AbsencesContextValue = {
 const AbsencesContext = createContext<AbsencesContextValue | undefined>(undefined);
 
 export function AbsencesProvider({ children }: { children: React.ReactNode }) {
-  const { userId: authUserId } = useAuth();
+  const { userId: authUserId, role } = useAuth();
   const [absences, setAbsences] = useState<Absence[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -85,7 +87,7 @@ export function AbsencesProvider({ children }: { children: React.ReactNode }) {
   );
 
   const pendingCount = useMemo(
-    () => absences.filter((a) => a?.status === "pendiente").length,
+    () => absences.filter(needsOwnerReview).length,
     [absences]
   );
 
@@ -176,22 +178,28 @@ export function AbsencesProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  useEffect(() => {
+    if (!authUserId) return;
+    if (role === "owner" && hasLoadedAllAbsences) return watchAbsenceChanges(loadAllAbsences);
+    if (loadedUserIds.includes(authUserId)) return watchAbsenceChanges(() => loadMyAbsences(authUserId));
+  }, [authUserId, role, hasLoadedAllAbsences, loadedUserIds, loadAllAbsences, loadMyAbsences]);
+
   const updateAbsence = useCallback(async (id: string, input: UpdateAbsenceInput) => {
     setError(null);
     try {
       const updated = await dbUpdateAbsence(id, input);
-      setAbsences((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      setAbsences((prev) => prev.map((a) => (a.id === id ? { ...updated, reschedules: a.reschedules, reschedulingAvailable: a.reschedulingAvailable } : a)));
     } catch (e: unknown) {
       setError(getErrorMessage(e, "Error actualizando solicitud."));
       throw e;
     }
   }, []);
 
-  const setAbsenceStatus = useCallback(async (id: string, status: AbsenceStatus) => {
+  const setAbsenceStatus = useCallback(async (id: string, status: AbsenceStatus, reason?: string) => {
     setError(null);
     try {
-      const updated = await updateAbsenceStatus(id, status);
-      setAbsences((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      const updated = await updateAbsenceStatus(id, status, reason);
+      setAbsences((prev) => prev.map((a) => (a.id === id ? { ...updated, reschedules: a.reschedules, reschedulingAvailable: a.reschedulingAvailable } : a)));
     } catch (e: unknown) {
       setError(getErrorMessage(e, "Error actualizando estado."));
       throw e;
@@ -207,18 +215,18 @@ export function AbsencesProvider({ children }: { children: React.ReactNode }) {
       const deduction = buildDeductionFromAbsence(absence); // null si no descuenta
       const updated = await dbApproveAbsence(id, deduction ?? undefined);
 
-      setAbsences((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      setAbsences((prev) => prev.map((a) => (a.id === id ? { ...updated, reschedules: a.reschedules, reschedulingAvailable: a.reschedulingAvailable } : a)));
     } catch (e: unknown) {
       setError(getErrorMessage(e, "Error aprobando solicitud."));
       throw e;
     }
   }, [absences]);
 
-  const rejectAbsence = useCallback(async (id: string) => {
+  const rejectAbsence = useCallback(async (id: string, reason?: string) => {
     setError(null);
     try {
-      const updated = await dbRejectAbsence(id);
-      setAbsences((prev) => prev.map((a) => (a.id === id ? updated : a)));
+      const updated = await dbRejectAbsence(id, reason);
+      setAbsences((prev) => prev.map((a) => (a.id === id ? { ...updated, reschedules: a.reschedules, reschedulingAvailable: a.reschedulingAvailable } : a)));
     } catch (e: unknown) {
       setError(getErrorMessage(e, "Error rechazando solicitud."));
       throw e;

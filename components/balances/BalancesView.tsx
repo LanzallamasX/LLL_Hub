@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBalanceAmount } from "@/lib/balances/format";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import BalanceDonut from "@/components/balances/BalanceDonut";
@@ -192,6 +193,9 @@ export default function BalancesView({
     if (!targetUserId) return [];
     return absences.filter((a) => a.userId === targetUserId);
   }, [absences, targetUserId]);
+  const absenceBalanceVersion = myAbsences
+    .map((a) => `${a.id}:${a.status}:${a.from}:${a.to}:${a.hours ?? ""}`)
+    .sort().join("|");
 
   // vacAt por URL (si existe)
   const [vacAtFromUrl, setVacAtFromUrl] = useState<string | null>(null);
@@ -265,7 +269,7 @@ export default function BalancesView({
   useEffect(() => {
     if (!targetUserId) return;
 
-    const requestKey = `${targetUserId}:${periodAtISO}:${vacModel}`;
+    const requestKey = `${targetUserId}:${periodAtISO}:${vacModel}:${absenceBalanceVersion}`;
     if (vacRequestKeyRef.current === requestKey) return;
     vacRequestKeyRef.current = requestKey;
 
@@ -315,7 +319,7 @@ export default function BalancesView({
         setVacResolved(true);
       }
     })();
-  }, [targetUserId, periodAtISO, vacModel]);
+  }, [targetUserId, periodAtISO, vacModel, absenceBalanceVersion]);
 
   const statsMap = useMemo(() => {
     const scopedAbsences = myAbsences;
@@ -637,7 +641,7 @@ export default function BalancesView({
                             <div>
                               Total acumulado:{" "}
                               <span className="text-lll-text font-semibold">
-                                {s.allowance == null ? "—" : `${s.allowance}${unit}`}
+                                {s.allowance == null ? "—" : `${formatBalanceAmount(s.allowance)}${unit}`}
                               </span>
                             </div>
                             <div>
@@ -655,7 +659,7 @@ export default function BalancesView({
                           </div>
                         ) : (
                           <p className="mt-1 text-[12px] text-lll-text-soft">
-                            Cupo: {s.allowance == null ? "—" : `${s.allowance}${unit}`}
+                            Cupo: {s.allowance == null ? "—" : `${formatBalanceAmount(s.allowance)}${unit}`}
                           </p>
                         )}
                       </div>
@@ -663,7 +667,7 @@ export default function BalancesView({
                       <div className="text-right shrink-0">
                         <p className="text-[11px] text-lll-text-soft">Disponible</p>
                         <p className="text-[clamp(1.125rem,4vw,1.25rem)] font-bold leading-none">
-                          {s.available == null ? "—" : s.available}{s.balanceKey === "LIC_PROLONGED_HEALTH_HOURS" && s.used + s.reserved > 24 ? <span className="block text-red-300 text-xs">{`Superaste el cupo de referencia por ${s.used + s.reserved - 24} horas. Las horas adicionales quedan sujetas a aprobación.`}</span> : null}
+                          {s.available == null ? "—" : formatBalanceAmount(s.available)}{s.balanceKey === "LIC_PROLONGED_HEALTH_HOURS" && s.used + s.reserved > 24 ? <span className="block text-red-300 text-xs">{`Superaste el cupo de referencia por ${formatBalanceAmount(s.used + s.reserved - 24)} horas. Las horas adicionales quedan sujetas a aprobación.`}</span> : null}
                           {s.allowance == null ? null : (
                             <span className="ml-1 text-[12px] font-semibold text-lll-text-soft">
                               {unit}
@@ -704,7 +708,7 @@ export default function BalancesView({
                         <span className="text-lll-text font-semibold">
                           {selected.allowance == null
                             ? "—"
-                            : `${selected.allowance}${fmtUnit(selected.unit)}`}
+                            : `${formatBalanceAmount(selected.allowance)}${fmtUnit(selected.unit)}`}
                         </span>
                       </div>
                       <div>
@@ -727,7 +731,7 @@ export default function BalancesView({
                       Unidad: {fmtUnit(selected.unit)} · Cupo:{" "}
                       {selected.allowance == null
                         ? "—"
-                        : `${selected.allowance}${fmtUnit(selected.unit)}`}
+                        : `${formatBalanceAmount(selected.allowance)}${fmtUnit(selected.unit)}`}
                     </p>
                   )}
                 </div>
@@ -738,20 +742,20 @@ export default function BalancesView({
                     <p className="text-[clamp(1rem,3.5vw,1.125rem)] font-bold leading-tight">
                       {selected.available == null
                         ? "—"
-                        : `${selected.available}${fmtUnit(selected.unit)}`}
+                        : `${formatBalanceAmount(selected.available)}${fmtUnit(selected.unit)}`}
                     </p>
                   </div>
                   <div className="rounded-xl border border-lll-border bg-lll-bg-softer px-3 py-2">
                     <p className="text-[11px] text-lll-text-soft">Usado</p>
                     <p className="text-[clamp(1rem,3.5vw,1.125rem)] font-bold leading-tight">
-                      {selected.used}
+                      {formatBalanceAmount(selected.used)}
                       {fmtUnit(selected.unit)}
                     </p>
                   </div>
                   <div className="rounded-xl border border-lll-border bg-lll-bg-softer px-3 py-2">
                     <p className="text-[11px] text-lll-text-soft">Reservado</p>
                     <p className="text-[clamp(1rem,3.5vw,1.125rem)] font-bold leading-tight">
-                      {selected.reserved}
+                      {formatBalanceAmount(selected.reserved)}
                       {fmtUnit(selected.unit)}
                     </p>
                   </div>

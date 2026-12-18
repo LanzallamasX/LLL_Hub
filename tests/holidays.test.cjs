@@ -126,6 +126,8 @@ test("date selectors show holiday names in range, single and multiple modes", ()
   const { renderToStaticMarkup } = require("react-dom/server");
   const holiday = holidays.holidays2026.find((h) => h.date === "2026-12-08");
   const Picker = load("components/ui/DateRangePickerLLL.tsx", {
+    "@/lib/absences/useTeamAvailability": { useTeamAvailability: () => ({ items: [], loading: false, error: null }) },
+    "@/lib/absences/teamAvailability": { teamAbsencesOnDate: () => [], describeTeamAbsence: () => "" },
     "react-day-picker/dist/style.css": {},
     "@/lib/holidays/argentina": holidays,
     "@/lib/holidays/useHolidays": { useHolidays: () => ({

@@ -1,3 +1,4 @@
+import { formatBalanceAmount } from "@/lib/balances/format";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { getAbsenceTypeLabel } from "@/lib/absenceTypes";
@@ -109,7 +110,7 @@ export default function BalanceHistory({
                     </p>
                   </div>
                   <p className="shrink-0 text-sm font-semibold text-emerald-200">
-                    {row.amount} {unitLabel(row.unit)}
+                    {formatBalanceAmount(row.amount)} {unitLabel(row.unit)}
                   </p>
                 </div>
                 <div className="mt-3 flex items-end justify-between gap-3 border-t border-lll-border/70 pt-3 text-[12px]">
@@ -162,7 +163,7 @@ export default function BalanceHistory({
                       <StatusPill status={row.status} />
                     </td>
                     <td className="px-5 py-3.5 text-right align-top font-semibold text-emerald-200">
-                      {row.amount} {unitLabel(row.unit)}
+                      {formatBalanceAmount(row.amount)} {unitLabel(row.unit)}
                     </td>
                   </tr>
                 ))}

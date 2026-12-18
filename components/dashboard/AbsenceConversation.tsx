@@ -26,6 +26,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useBodyScrollLock } from "@/components/ui/useBodyScrollLock";
 import { usePresence } from "@/components/ui/usePresence";
 import PrescriptionPreview from "./PrescriptionPreview";
+import AbsenceRescheduling from "./AbsenceRescheduling";
 
 type Props = {
   absence: Absence;
@@ -116,6 +117,7 @@ export default function AbsenceConversation({ absence, defaultOpen = false }: Pr
   const timeRangeLabel = getAbsenceTimeRangeLabel(absence);
   const status = statusMeta(absence.status);
   const titleId = `conversation-title-${absence.id}`;
+  const rescheduleVersion = (absence.reschedules ?? []).map((proposal) => `${proposal.id}:${proposal.status}`).join("|");
 
   function getMessageAuthorName(message: AbsenceMessage) {
     if (message.authorId === absence.userId) return absence.userName;
@@ -189,7 +191,7 @@ export default function AbsenceConversation({ absence, defaultOpen = false }: Pr
     return () => {
       alive = false;
     };
-  }, [open, absence.id, userId]);
+  }, [open, absence.id, userId, absence.updatedAt, rescheduleVersion]);
 
   useEffect(() => {
     if (!open) return;
@@ -254,7 +256,7 @@ export default function AbsenceConversation({ absence, defaultOpen = false }: Pr
           <AppIcon name="note" className="h-4 w-4" />
         </span>
         <div className="min-w-0">
-          <p className="text-[12px] font-semibold text-lll-text">Conversación</p>
+          <p className="text-[12px] font-semibold text-lll-text">Conversación y modificaciones</p>
           <p className="truncate text-[11px] text-lll-text-soft">
             {visibleCount > 0
               ? `${visibleCount} ${visibleCount === 1 ? "mensaje" : "mensajes"}`
@@ -394,6 +396,8 @@ export default function AbsenceConversation({ absence, defaultOpen = false }: Pr
                     </div>
                   </div>
                 ) : null}
+
+                <AbsenceRescheduling absence={absence} owner={role === "owner"} />
 
                 {loading ? (
                   <div className="space-y-3" role="status" aria-label="Cargando mensajes">

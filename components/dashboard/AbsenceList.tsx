@@ -12,6 +12,7 @@ import { getAbsenceTimeRangeLabel } from "@/lib/absences/timeRange";
 
 import { useAbsences } from "@/contexts/AbsencesContext";
 import AbsenceConversation from "@/components/dashboard/AbsenceConversation";
+import AbsenceRescheduling from "@/components/dashboard/AbsenceRescheduling";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -243,6 +244,7 @@ async function onDelete(a: Absence) {
               </div>
 
               {a.prescriptionPath ? <PrescriptionLink path={a.prescriptionPath} /> : null}
+              <AbsenceRescheduling absence={a} />
               <AbsenceConversation absence={a} defaultOpen={focusId === a.id} />
             </div>
           );

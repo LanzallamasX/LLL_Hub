@@ -10,6 +10,7 @@ import {
   type NotificationInboxItem,
 } from "@/lib/supabase/notifications";
 import { useAuth } from "@/contexts/AuthContext";
+import { watchAbsenceChanges } from "@/lib/absences/refresh";
 
 type NotificationCacheEntry = {
   items: NotificationInboxItem[];
@@ -66,7 +67,6 @@ export function useNotifications(opts?: { enabled?: boolean; pollMs?: number; li
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const timerRef = useRef<number | null>(null);
   const activeKeyRef = useRef(cacheKey);
   activeKeyRef.current = cacheKey;
   const hasResolvedRef = useRef(Boolean(initialCache));
@@ -173,14 +173,7 @@ export function useNotifications(opts?: { enabled?: boolean; pollMs?: number; li
 
     void refresh();
 
-    timerRef.current = window.setInterval(() => {
-      void refresh();
-    }, pollMs);
-
-    return () => {
-      if (timerRef.current) window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    };
+    return watchAbsenceChanges(async () => { await refresh(); }, pollMs);
   }, [cacheKey, enabled, pollMs, refresh]);
 
   const unreadIds = useMemo(

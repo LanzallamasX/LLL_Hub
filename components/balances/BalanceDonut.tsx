@@ -1,5 +1,6 @@
 "use client";
 
+import { formatBalanceAmount } from "@/lib/balances/format";
 import React, { useMemo, useSyncExternalStore } from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import type { PolicyUnit } from "@/lib/absencePolicies";
@@ -67,7 +68,7 @@ export default function BalanceDonut({
           <div>
             <h3 className="text-sm font-semibold">Distribución del saldo</h3>
             <p className="mt-0.5 text-[11px] text-lll-text-soft">
-              Total de la política: {total} {unitShort(unit)}
+              Total de la política: {formatBalanceAmount(total)} {unitShort(unit)}
             </p>
           </div>
         </div>
@@ -82,6 +83,7 @@ export default function BalanceDonut({
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Tooltip
+                  formatter={(value) => formatBalanceAmount(Number(value))}
                   wrapperStyle={{ outline: "none" }}
                   contentStyle={{
                     borderRadius: 12,
@@ -124,7 +126,7 @@ export default function BalanceDonut({
               {available == null ? "Registrado" : "Disponible"}
             </p>
             <p className="mt-1 text-3xl font-semibold leading-none text-lll-text">
-              {centerValue}
+              {formatBalanceAmount(centerValue)}
               <span className="ml-1 text-xs font-medium text-lll-text-soft">
                 {unitShort(unit)}
               </span>
@@ -148,7 +150,7 @@ export default function BalanceDonut({
                   <div className="min-w-0">
                     <p className="truncate text-[12px] text-lll-text-soft">{item.name}</p>
                     <p className="mt-0.5 text-sm font-semibold">
-                      {item.value} {unitShort(unit)}
+                      {formatBalanceAmount(item.value)} {unitShort(unit)}
                     </p>
                   </div>
                 </div>

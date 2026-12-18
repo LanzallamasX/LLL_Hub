@@ -14,10 +14,13 @@ function getBearerToken(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const { id, status } = await req.json();
+    const { id, status, reason } = await req.json();
 
     if (!id || typeof id !== "string" || !ABSENCE_STATUSES.has(status)) {
       return Response.json({ error: "Invalid request" }, { status: 400 });
+    }
+    if (status === "rechazado" && (typeof reason !== "string" || !reason.trim() || reason.trim().length > 2000)) {
+      return Response.json({ error: "Indicá el motivo del rechazo (hasta 2000 caracteres)." }, { status: 400 });
     }
 
     const token = getBearerToken(req);
@@ -60,7 +63,7 @@ export async function POST(req: Request) {
     const updatePayload =
       status === "pendiente"
         ? { status, decided_by: null, decided_at: null }
-        : { status, decided_by: user.id, decided_at: new Date().toISOString() };
+        : { status, decided_by: user.id, decided_at: new Date().toISOString(), ...(status === "rechazado" ? { rejection_reason: reason.trim() } : {}) };
 
     const { data: absence, error } = await supabase
       .from("absences")

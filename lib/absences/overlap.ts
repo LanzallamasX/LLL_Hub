@@ -11,6 +11,14 @@ export function rangesOverlap(aFrom: string, aTo: string, bFrom: string, bTo: st
   return aFrom <= bTo && bFrom <= aTo;
 }
 
+/** Team coincidences are informational; personal overlaps keep their existing validation. */
+export function findTeamOverlaps<T extends AbsenceLike & { userId: string }>(
+  absences: T[], absence: { id: string; userId: string; from: string; to: string }
+): T[] {
+  return absences.filter((other) => other.id !== absence.id && other.userId !== absence.userId
+    && other.status !== "rechazado" && rangesOverlap(absence.from, absence.to, other.from, other.to));
+}
+
 export function findOverlappingAbsence(
   absences: AbsenceLike[],
   rangeFrom: string,

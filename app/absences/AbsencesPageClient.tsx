@@ -277,6 +277,17 @@ export default function AbsencesPageClient() {
     void refreshAll({ forceAbsences: true });
   }, [isLoading, isAuthed, userId, asOfISO, vacModel, vacModelReady, refreshAll]);
 
+  useEffect(() => {
+    if (!isAuthed || !userId || !vacModelReady) return;
+    const refresh = () => { void refreshAll({ forceAbsences: true }); };
+    window.addEventListener("absences:changed", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("absences:changed", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [isAuthed, userId, vacModelReady, refreshAll]);
+
   function openCreate() {
     setEditing(null);
     setIsModalOpen(true);
