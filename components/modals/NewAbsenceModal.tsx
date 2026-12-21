@@ -1,5 +1,6 @@
 "use client";
 
+import { remoteWorkDays, remoteOfficeDates } from "@/lib/absences/remoteWork";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useHolidays } from "@/lib/holidays/useHolidays";
 import { uploadPrescription } from "@/lib/supabase/prescriptions";
@@ -529,9 +530,16 @@ export default function NewAbsenceModal({
     return selectedOwnerIds.length > 0;
   }, [showNotificationSelector, ownersLoading, ownersLoadError, selectedOwnerIds.length]);
 
+  const remoteDays = type === "trabajo_remoto" ? remoteWorkDays(from, to) : 0;
+  const remoteHomeOfficeDays = type === "trabajo_remoto" ? remoteOfficeDates(from, to).length : 0;
+  const homeOfficeUsage = usageByKey?.get("HOME_OFFICE_DAYS");
+  const homeOfficeAvailable = Math.max(0, 15 - (homeOfficeUsage?.used ?? 0) - (homeOfficeUsage?.reserved ?? 0));
+  const remoteRangeInvalid = type === "trabajo_remoto" && ![7, 14, 15].includes(remoteDays);
+  const remoteHomeOfficeExceeded = type === "trabajo_remoto" && remoteHomeOfficeDays > homeOfficeAvailable;
+
   const canSubmit = useMemo(() => {
     if (isSubmitting || holidaysLoading || holidaysError) return false;
-    if (!dateRangeOk) return false;
+    if (!dateRangeOk || remoteRangeInvalid || remoteHomeOfficeExceeded) return false;
     if (overlapAbsence) return false;
     if (blockedPeriodOverlap) return false;
     if (isVacation && exceedsAvailable) return false;
@@ -546,6 +554,8 @@ export default function NewAbsenceModal({
     holidaysLoading,
     holidaysError,
     dateRangeOk,
+    remoteRangeInvalid,
+    remoteHomeOfficeExceeded,
     overlapAbsence,
     blockedPeriodOverlap,
     isVacation,
@@ -1082,6 +1092,15 @@ export default function NewAbsenceModal({
                       </div>
                     ) : null}
 
+                    {type === "trabajo_remoto" ? (
+                      <div role="status" className="mb-3 rounded-xl border border-lll-accent-alt/20 px-3 py-2 text-xs leading-5 text-lll-text-soft">
+                        Cupo: 15 d?as calendario por a?o. Eleg? 7, 14 o 15 d?as de corrido.
+                        Los martes y jueves tambi?n consumen Home Office.
+                        {remoteDays > 0 ? <p>Este per?odo consume {remoteDays} d?as de Trabajo Remoto y {remoteHomeOfficeDays} d?as de Home Office.</p> : null}
+                        {remoteRangeInvalid && from && to ? <p className="text-rose-200">El per?odo debe tener exactamente 7, 14 o 15 d?as de corrido.</p> : null}
+                        {remoteHomeOfficeExceeded ? <p className="text-rose-200">No ten?s saldo suficiente de Home Office.</p> : null}
+                      </div>
+                    ) : null}
                     {type === "home_office" ? (
                       <div className="mb-3 rounded-xl border border-lll-accent-alt/20 bg-lll-accent-alt/[0.07] px-3 py-2 text-[11px] leading-5 text-lll-text-soft">
                         Elegí días sueltos. Si marcás martes y jueves, el miércoles no se incluye.

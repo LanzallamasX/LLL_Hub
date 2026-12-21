@@ -41,6 +41,8 @@ function labelForKey(key: BalanceKey) {
   switch (key) {
     case "VACATION_DAYS":
       return "Vacaciones";    
+    case "REMOTE_WORK_DAYS":
+      return "Trabajo Remoto";
     case "HOME_OFFICE_DAYS":
       return "Home Office";
     case "BIRTHDAY_DAY":

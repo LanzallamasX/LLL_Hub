@@ -2,6 +2,7 @@
 export type PolicyUnit = "day" | "hour";
 
 export type BalanceKey =
+  | "REMOTE_WORK_DAYS"
   | "VACATION_DAYS"
   | "HOME_OFFICE_DAYS" // ✅ NUEVO (si no estaba)
   | "BIRTHDAY_DAY"
@@ -20,6 +21,7 @@ export type BalanceKey =
 export type AbsenceType =
   | "vacaciones"
   | "home_office"
+  | "trabajo_remoto"
   | "cumple"
   | "enfermedad"
   | "licencia";
@@ -49,6 +51,7 @@ export type Policy = {
 };
 
 export const POLICIES: Policy[] = [
+  { key: "REMOTE_WORK", type: "trabajo_remoto", unit: "day", allowance: 15, deducts: true, deductsFrom: "REMOTE_WORK_DAYS" },
   // --- AUSENCIAS POR DÍAS ---
   { key: "VACACIONES", type: "vacaciones", unit: "day", allowance: null, deducts: true, deductsFrom: "VACATION_DAYS" },
 

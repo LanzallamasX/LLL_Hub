@@ -1,3 +1,4 @@
+import { withRemoteHomeOfficeCharges } from "@/lib/absences/remoteWork";
 // src/lib/balances/usage.ts
 import type { Absence } from "@/lib/supabase/absences";
 import type { BalanceKey, PolicyUnit } from "@/lib/absencePolicies";
@@ -84,7 +85,7 @@ export function computeUsageByBalanceKey(
     ? cycleBoundsForDate(asOfISO, opts.homeOfficeCycleStartMonth)
     : null;
 
-  for (const a of absences) {
+  for (const a of withRemoteHomeOfficeCharges(absences)) {
     if (a.status !== "aprobado" && a.status !== "pendiente") continue;
 
     const d = buildDeductionFromAbsence(a);

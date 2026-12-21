@@ -13,6 +13,11 @@ export type AbsencePolicy = {
 };
 
 export const ABSENCE_POLICIES: Record<AbsenceTypeId, AbsencePolicy> = {
+  trabajo_remoto: {
+    id: "trabajo_remoto",
+    quota: { kind: "annual_days", daysPerYear: 15 },
+    countsWeekends: true,
+  },
   vacaciones: {
     id: "vacaciones",
     quota: { kind: "none" }, // vacaciones usa SU propio saldo (antigüedad/acumulación)

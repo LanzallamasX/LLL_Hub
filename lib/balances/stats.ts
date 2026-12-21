@@ -1,3 +1,4 @@
+import { withRemoteHomeOfficeCharges } from "@/lib/absences/remoteWork";
 // src/lib/balances/stats.ts
 import type { Absence, AbsenceStatus } from "@/lib/supabase/absences";
 import { POLICIES, getPolicySafe, type BalanceKey, type PolicyUnit } from "@/lib/absencePolicies";
@@ -165,7 +166,7 @@ export function computeBalanceStatsByKey(
   }
 
   // 3) Movimientos (aprobado + pendiente) para NO-vacaciones (si no hay vacDb)
-  const relevant = absences.filter((a) => {
+  const relevant = withRemoteHomeOfficeCharges(absences).filter((a) => {
     if (a.status !== "aprobado" && a.status !== "pendiente") return false;
     return true;
   });
@@ -232,7 +233,7 @@ export function buildHistoryRows(
   }
 ): HistoryRow[] {
   const asOfISO = opts?.asOfISO ?? new Date().toISOString().slice(0, 10);
-  const relevant = absences.filter((a) => {
+  const relevant = withRemoteHomeOfficeCharges(absences).filter((a) => {
     if (a.status !== "aprobado" && a.status !== "pendiente") return false;
     return true;
   });

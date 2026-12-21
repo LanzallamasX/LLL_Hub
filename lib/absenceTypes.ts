@@ -3,6 +3,7 @@ import type { AbsenceType, LicenseSubtype } from "./absencePolicies";
 export type AbsenceTypeId =
   | "vacaciones"
   | "home_office"
+  | "trabajo_remoto"
   | "enfermedad"
   | "cumple"
   | "licencia";
@@ -16,6 +17,7 @@ export type AbsenceTypeDef = {
 };
 
 export const ABSENCE_TYPES: AbsenceTypeDef[] = [
+  { id: "trabajo_remoto", label: "Trabajo Remoto", tone: "alt", requiresApproval: true, active: true },
   { id: "vacaciones", label: "Vacaciones", tone: "accent", requiresApproval: true, active: true },
   { id: "home_office", label: "Home Office", tone: "alt", requiresApproval: true, active: true },
   { id: "cumple", label: "Cumpleaños", tone: "alt", requiresApproval: true, active: true },
