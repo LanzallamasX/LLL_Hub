@@ -158,7 +158,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if exists(select 1 from public.absences where id=new.absence_id and type::text='trabajo_remoto')
     and new.date_to-new.date_from+1 not in (7,14,15) then
-    raise exception 'Trabajo Remoto requiere 7, 14 o 15 d?as de corrido';
+    raise exception 'Trabajo Remoto requiere 7, 14 o 15 días de corrido';
   end if;
   return new;
 end $$;

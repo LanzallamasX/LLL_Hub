@@ -534,7 +534,7 @@ export default function NewAbsenceModal({
   const remoteHomeOfficeDays = type === "trabajo_remoto" ? remoteOfficeDates(from, to).length : 0;
   const homeOfficeUsage = usageByKey?.get("HOME_OFFICE_DAYS");
   const homeOfficeAvailable = Math.max(0, 15 - (homeOfficeUsage?.used ?? 0) - (homeOfficeUsage?.reserved ?? 0));
-  const remoteRangeInvalid = type === "trabajo_remoto" && ![7, 14, 15].includes(remoteDays);
+  const remoteRangeInvalid = type === "trabajo_remoto" && ![7, 15].includes(remoteDays);
   const remoteHomeOfficeExceeded = type === "trabajo_remoto" && remoteHomeOfficeDays > homeOfficeAvailable;
 
   const canSubmit = useMemo(() => {
@@ -1094,11 +1094,11 @@ export default function NewAbsenceModal({
 
                     {type === "trabajo_remoto" ? (
                       <div role="status" className="mb-3 rounded-xl border border-lll-accent-alt/20 px-3 py-2 text-xs leading-5 text-lll-text-soft">
-                        Cupo: 15 d?as calendario por a?o. Eleg? 7, 14 o 15 d?as de corrido.
-                        Los martes y jueves tambi?n consumen Home Office.
-                        {remoteDays > 0 ? <p>Este per?odo consume {remoteDays} d?as de Trabajo Remoto y {remoteHomeOfficeDays} d?as de Home Office.</p> : null}
-                        {remoteRangeInvalid && from && to ? <p className="text-rose-200">El per?odo debe tener exactamente 7, 14 o 15 d?as de corrido.</p> : null}
-                        {remoteHomeOfficeExceeded ? <p className="text-rose-200">No ten?s saldo suficiente de Home Office.</p> : null}
+                        Cupo: 15 días calendario por año. Elegí 7 o 15 días de corrido.
+                        Los martes y jueves también consumen Home Office.
+                        {remoteDays > 0 ? <p>Este período consume {remoteDays} días de Trabajo Remoto y {remoteHomeOfficeDays} días de Home Office.</p> : null}
+                        {remoteRangeInvalid && from && to ? <p className="text-rose-200">El período debe tener exactamente 7 o 15 días de corrido.</p> : null}
+                        {remoteHomeOfficeExceeded ? <p className="text-rose-200">No tenés saldo suficiente de Home Office.</p> : null}
                       </div>
                     ) : null}
                     {type === "home_office" ? (

@@ -57,17 +57,20 @@ test("database enforces durations, both quotas, approval, rescheduling and relea
     `);
     await db.exec(fs.readFileSync("supabase/migrations/20261221120000_remote_work_type.sql", "utf8"));
     await db.exec(fs.readFileSync("supabase/migrations/20261221121000_remote_work_policy.sql", "utf8"));
+    await db.exec(fs.readFileSync("supabase/migrations/20261221130000_remote_work_seven_or_fifteen.sql", "utf8"));
     const insert = (type, from, to, status = "pendiente") => db.query(`insert into absences(user_id,type,status,date_from,date_to)
       values ('00000000-0000-0000-0000-000000000001',$1,$2,$3,$4) returning id`, [type, status, from, to]);
-    await assert.rejects(insert("trabajo_remoto", "2027-01-04", "2027-01-11"), /7, 14 o 15/);
+    await assert.rejects(insert("trabajo_remoto", "2027-01-04", "2027-01-11"), /7 o 15/);
+    await assert.rejects(insert("trabajo_remoto", "2027-01-04", "2027-01-17"), /7 o 15/);
     const first = (await insert("trabajo_remoto", "2027-01-04", "2027-01-10")).rows[0].id;
     await insert("trabajo_remoto", "2027-02-01", "2027-02-07");
     await assert.rejects(insert("trabajo_remoto", "2027-03-01", "2027-03-07"), /límite anual/);
     await db.query("update absences set status='aprobado' where id=$1", [first]);
     await db.query("select assert_rescheduled_absence_balance($1)", [first]);
-    await assert.rejects(db.query("insert into absence_reschedules values($1,'2027-06-01','2027-06-08')", [first]), /7, 14 o 15/);
-    await db.query("insert into absence_reschedules values($1,'2027-06-01','2027-06-14')", [first]);
-    await assert.rejects(db.query("update absences set date_to='2027-01-11' where id=$1", [first]), /7, 14 o 15/);
+    await assert.rejects(db.query("insert into absence_reschedules values($1,'2027-06-01','2027-06-08')", [first]), /7 o 15/);
+    await assert.rejects(db.query("insert into absence_reschedules values($1,'2027-06-01','2027-06-14')", [first]), /7 o 15/);
+    await db.query("insert into absence_reschedules values($1,'2027-06-01','2027-06-15')", [first]);
+    await assert.rejects(db.query("update absences set date_to='2027-01-11' where id=$1", [first]), /7 o 15/);
     await db.exec("delete from absences");
     await insert("home_office", "2027-04-01", "2027-04-20"); // 14 weekdays
     await assert.rejects(insert("trabajo_remoto", "2027-05-03", "2027-05-09"), /Home Office/);
