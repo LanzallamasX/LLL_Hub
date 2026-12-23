@@ -2,6 +2,7 @@
 
 import { remoteWorkDays, remoteWorkEnd, remoteOfficeDates } from "@/lib/absences/remoteWork";
 import RemoteDurationSelector from "@/components/ui/RemoteDurationSelector";
+import RemoteRangeSummary from "@/components/ui/RemoteRangeSummary";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useHolidays } from "@/lib/holidays/useHolidays";
 import { uploadPrescription } from "@/lib/supabase/prescriptions";
@@ -1097,18 +1098,7 @@ export default function NewAbsenceModal({
 
                     {type === "trabajo_remoto" ? (
                       <div className="mb-3 space-y-2">
-                        <p className="text-sm font-semibold">Duración de Trabajo Remoto</p>
                         <RemoteDurationSelector value={remoteDuration} disabled={isSubmitting} onChange={(days) => { setRemoteDuration(days); if (from) setTo(remoteWorkEnd(from, days)); setSubmitError(""); }} />
-                        <p className="text-xs text-lll-text-soft">Elegí el día de inicio. La fecha final se calcula automáticamente.</p>
-                      </div>
-                    ) : null}
-                    {type === "trabajo_remoto" ? (
-                      <div role="status" className="mb-3 rounded-xl border border-lll-accent-alt/20 px-3 py-2 text-xs leading-5 text-lll-text-soft">
-                        Cupo: 15 días calendario por año. Elegí 7 o 15 días de corrido.
-                        Los martes y jueves también consumen Home Office.
-                        {remoteDays > 0 ? <p>Este período consume {remoteDays} días de Trabajo Remoto y {remoteHomeOfficeDays} días de Home Office.</p> : null}
-                        {remoteRangeInvalid && from && to ? <p className="text-rose-200">El período debe tener exactamente 7 o 15 días de corrido.</p> : null}
-                        {remoteHomeOfficeExceeded ? <p className="text-rose-200">No tenés saldo suficiente de Home Office.</p> : null}
                       </div>
                     ) : null}
                     {type === "home_office" ? (
@@ -1155,6 +1145,12 @@ export default function NewAbsenceModal({
                         }
                       />
                     </div>
+                    {type === "trabajo_remoto" && <div className="mt-3 space-y-2">
+                      <RemoteRangeSummary from={from} to={to} />
+                      <p className="text-xs leading-5 text-lll-text-soft">Cupo: 15 días calendario por año. Los martes y jueves también consumen Home Office.</p>
+                      {remoteRangeInvalid && from && to && <p role="alert" className="text-xs text-rose-200">El período debe tener exactamente 7 o 15 días de corrido.</p>}
+                      {remoteHomeOfficeExceeded && <p role="alert" className="text-xs text-rose-200">No tenés saldo suficiente de Home Office.</p>}
+                    </div>}
                   </div>
                 )}
               </div>

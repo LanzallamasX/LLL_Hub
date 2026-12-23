@@ -7,7 +7,9 @@ export default function RemoteDurationSelector({ value, onChange, disabled = fal
   onChange: (days: 7 | 15) => void;
   disabled?: boolean;
 }) {
-  return <div role="group" aria-label="Duración de Trabajo Remoto" className="grid max-w-lg grid-cols-2 gap-3">
+  return <fieldset disabled={disabled} className="max-w-lg space-y-3">
+    <legend className="mb-3 text-sm font-semibold text-lll-text">¿Cuántos días querés pedir?</legend>
+    <div className="grid grid-cols-2 gap-3">
     {([7, 15] as const).map((days) => {
       const selected = value === days;
       return <button
@@ -26,5 +28,7 @@ export default function RemoteDurationSelector({ value, onChange, disabled = fal
         </span>
       </button>;
     })}
-  </div>;
+    </div>
+    <p className="text-xs leading-5 text-lll-text-soft">Elegí el día de inicio en el calendario. Podés cambiar a {value === 7 ? "15" : "7"} días después: mantenemos el inicio y ajustamos el final automáticamente.</p>
+  </fieldset>;
 }

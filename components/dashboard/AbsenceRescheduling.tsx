@@ -8,11 +8,12 @@ import { formatAR, formatARDateTime } from "@/lib/date";
 import { findTeamOverlaps } from "@/lib/absences/overlap";
 import { processPendingEmails } from "@/lib/email/processPendingEmails";
 import DateRangePickerLLL, { type BlockedRange } from "@/components/ui/DateRangePickerLLL";
-import { remoteWorkDays, remoteWorkEnd, remoteOfficeDates } from "@/lib/absences/remoteWork";
+import { remoteWorkDays, remoteWorkEnd } from "@/lib/absences/remoteWork";
 import { toDate00 } from "@/lib/date";
 import { AppIcon } from "@/components/ui/AppIcon";
 import { Button } from "@/components/ui/button";
 import RemoteDurationSelector from "@/components/ui/RemoteDurationSelector";
+import RemoteRangeSummary from "@/components/ui/RemoteRangeSummary";
 
 function dateISO(date?: Date) {
   if (!date) return "";
@@ -79,7 +80,7 @@ export default function AbsenceRescheduling({ absence, owner = false, showHistor
       <p className="flex items-center gap-2 font-semibold"><AppIcon name="calendar" className="h-5 w-5 text-lll-accent-alt" />Elegí las nuevas fechas</p>
       <p className="text-lll-text-soft">El pedido vuelve a pendientes para que el owner lo revise. Las fechas vigentes se reemplazan cuando apruebe el cambio.</p>
       <fieldset disabled={busy} className="space-y-3">
-        {remote && <div className="space-y-3"><p className="font-medium">Duración de Trabajo Remoto</p><RemoteDurationSelector value={remoteDuration} disabled={busy} onChange={(days) => { setRemoteDuration(days); if (from) setTo(remoteWorkEnd(from, days)); }} /><p className="text-xs text-lll-text-soft">Tocá el día de inicio y seleccionamos automáticamente el período completo.</p></div>}
+        {remote && <RemoteDurationSelector value={remoteDuration} disabled={busy} onChange={(days) => { setRemoteDuration(days); if (from) setTo(remoteWorkEnd(from, days)); }} />}
         <div className="max-w-lg"><DateRangePickerLLL
           showTeamAbsences
           blockedRanges={blockedRanges}
@@ -91,7 +92,7 @@ export default function AbsenceRescheduling({ absence, owner = false, showHistor
           onChange={(next) => { setFrom(dateISO(next.from)); setTo(dateISO(next.to)); setMessage(""); }}
           label={remote ? `${remoteDuration} días de corrido` : "Nuevo período"}
         /></div>
-        {remote && from && to && <p className="text-xs text-lll-text-soft">Consume {remoteWorkDays(from, to)} días de Trabajo Remoto y {remoteOfficeDates(from, to).length} días de Home Office.</p>}
+        {remote && <RemoteRangeSummary from={from} to={to} />}
         {overlap && <p role="alert" className="text-red-200">Las fechas coinciden con otra solicitud tuya. Elegí otro inicio.</p>}
       </fieldset>
       <label className="grid gap-2 font-medium">Motivo del cambio<textarea className={`${inputClass} min-h-24 resize-y font-normal`} placeholder="Contale al owner por qué necesitás cambiar las fechas…" required maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} /></label>
