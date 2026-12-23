@@ -1,5 +1,12 @@
 import type { Absence } from "@/lib/supabase/absences";
 
+export function remoteWorkEnd(from: string, days: 7 | 15): string {
+  const date = new Date(`${from}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime())) return "";
+  date.setUTCDate(date.getUTCDate() + days - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 export function remoteWorkDays(from: string, to: string): number {
   const start = Date.parse(`${from}T00:00:00Z`);
   const end = Date.parse(`${to}T00:00:00Z`);

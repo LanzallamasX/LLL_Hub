@@ -1,6 +1,7 @@
 "use client";
 
-import { remoteWorkDays, remoteOfficeDates } from "@/lib/absences/remoteWork";
+import { remoteWorkDays, remoteWorkEnd, remoteOfficeDates } from "@/lib/absences/remoteWork";
+import RemoteDurationSelector from "@/components/ui/RemoteDurationSelector";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useHolidays } from "@/lib/holidays/useHolidays";
 import { uploadPrescription } from "@/lib/supabase/prescriptions";
@@ -230,6 +231,7 @@ export default function NewAbsenceModal({
 }: Props) {
   const [from, setFrom] = useState(initial?.from ?? "");
   const [to, setTo] = useState(initial?.to ?? "");
+  const [remoteDuration, setRemoteDuration] = useState<7 | 15>(remoteWorkDays(initial?.from ?? "", initial?.to ?? "") === 15 ? 15 : 7);
   const [type, setType] = useState<AbsenceTypeId>((initial?.type as AbsenceTypeId) ?? "vacaciones");
   const [note, setNote] = useState(initial?.note ?? "");
 
@@ -573,6 +575,7 @@ export default function NewAbsenceModal({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Opening or changing the edited request resets the modal form.
     setFrom(initial?.from ?? "");
     setTo(initial?.to ?? "");
+    setRemoteDuration(remoteWorkDays(initial?.from ?? "", initial?.to ?? "") === 15 ? 15 : 7);
     setType((initial?.type as AbsenceTypeId) ?? "vacaciones");
     setSelectedDates(
       initial?.dates?.length
@@ -1093,6 +1096,13 @@ export default function NewAbsenceModal({
                     ) : null}
 
                     {type === "trabajo_remoto" ? (
+                      <div className="mb-3 space-y-2">
+                        <p className="text-sm font-semibold">Duración de Trabajo Remoto</p>
+                        <RemoteDurationSelector value={remoteDuration} disabled={isSubmitting} onChange={(days) => { setRemoteDuration(days); if (from) setTo(remoteWorkEnd(from, days)); setSubmitError(""); }} />
+                        <p className="text-xs text-lll-text-soft">Elegí el día de inicio. La fecha final se calcula automáticamente.</p>
+                      </div>
+                    ) : null}
+                    {type === "trabajo_remoto" ? (
                       <div role="status" className="mb-3 rounded-xl border border-lll-accent-alt/20 px-3 py-2 text-xs leading-5 text-lll-text-soft">
                         Cupo: 15 días calendario por año. Elegí 7 o 15 días de corrido.
                         Los martes y jueves también consumen Home Office.
@@ -1110,6 +1120,7 @@ export default function NewAbsenceModal({
                     <div className="mt-2">
                       <DateRangePickerLLL
                         showTeamAbsences
+                        fixedDays={type === "trabajo_remoto" ? remoteDuration : undefined}
                         holidaysISO={holidaysISO}
                         blockedRanges={blockedRanges}
                         selectionMode={
@@ -1270,10 +1281,10 @@ export default function NewAbsenceModal({
                   {typeDef && typeDef.requiresApproval === false ? "Este tipo no requiere aprobación." : " "}
                 </div>
 
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                <div className="flex w-full flex-col-reverse gap-3 sm:w-auto sm:flex-row sm:items-center">
                   <button
                     onClick={onClose}
-                    className="w-full sm:w-auto px-4 py-2 rounded-lg border border-lll-border bg-lll-bg-soft text-lll-text"
+                    className="min-h-11 w-full rounded-xl border border-lll-border bg-lll-bg-soft px-5 py-3 text-sm font-medium text-lll-text transition hover:bg-lll-bg-softer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lll-accent-alt disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                     type="button"
                     disabled={isSubmitting}
                   >
@@ -1284,9 +1295,9 @@ export default function NewAbsenceModal({
                   <button
                     onClick={handleSubmit}
                     disabled={!canSubmit}
-                    className={`w-full sm:w-auto px-4 py-2 rounded-lg font-semibold ${
+                    className={`min-h-11 w-full rounded-xl border px-6 py-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lll-accent focus-visible:ring-offset-2 focus-visible:ring-offset-lll-bg sm:w-auto ${
                       canSubmit
-                        ? "bg-lll-accent text-black"
+                        ? "border-lll-accent bg-lll-accent text-black shadow-[0_4px_14px_rgba(255,107,61,0.3)] hover:brightness-110 active:scale-[0.98]"
                         : "bg-lll-bg-soft text-lll-text-soft border border-lll-border cursor-not-allowed"
                     }`}
                     type="button"

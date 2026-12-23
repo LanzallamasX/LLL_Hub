@@ -17,6 +17,7 @@ import { AppIcon } from "@/components/ui/AppIcon";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 import type { Absence, AbsenceStatus } from "@/lib/supabase/absences";
+import { pendingReschedule, requestStatus } from "@/lib/absences/requestQueue";
 
 function statusPill(status: AbsenceStatus) {
   const base =
@@ -142,6 +143,8 @@ async function onDelete(a: Absence) {
 
         {absences.map((a) => {
           const isBusy = busyId === a.id;
+          const pendingChange = pendingReschedule(a);
+          const visibleStatus = requestStatus(a);
           const timeRangeLabel = getAbsenceTimeRangeLabel(a);
 
           return (
@@ -177,10 +180,10 @@ async function onDelete(a: Absence) {
                 </div>
 
                 <div className="flex flex-col items-end gap-2">
-                  <span className={statusPill(a.status)}>
+                  <span className={statusPill(visibleStatus)}>
                     <AppIcon
                       name={
-                        a.status === "pendiente"
+                        visibleStatus === "pendiente"
                           ? "clock"
                           : a.status === "aprobado"
                             ? "check"
@@ -188,10 +191,10 @@ async function onDelete(a: Absence) {
                       }
                       className="h-3.5 w-3.5"
                     />
-                    {statusLabel(a.status)}
+                    {pendingChange ? "Pendiente de reprogramación" : statusLabel(visibleStatus)}
                   </span>
 
-                                  {a.status !== "pendiente" && a.decidedAt ? (
+                                  {!pendingChange && a.status !== "pendiente" && a.decidedAt ? (
                   <p className="text-[11px] text-lll-text-soft">
                     {statusLabel(a.status)} el {formatARDateTime(a.decidedAt)}
                     {a.decidedByProfile?.fullName || a.decidedByProfile?.email ? (

@@ -31,6 +31,7 @@ type Props = {
   minDate?: Date;
   label?: string;
   showLegend?: boolean;
+  fixedDays?: 7 | 15;
 };
 
 function toISO(date: Date) {
@@ -102,6 +103,7 @@ export default function DateRangePickerLLL({
   minDate,
   label = "",
   showLegend = true,
+  fixedDays,
 }: Props) {
   const [month, setMonth] = React.useState(() => value.from ?? selectedDates[0] ?? new Date());
   const visibleStart = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -126,13 +128,21 @@ export default function DateRangePickerLLL({
   const isDiscrete = selectionMode !== "range";
 
   const disabled = React.useMemo<Matcher[]>(() => {
+    if (fixedDays) return [(date: Date) => {
+      for (let offset = 0; offset < fixedDays; offset++) {
+        const day = new Date(date);
+        day.setDate(day.getDate() + offset);
+        if ((minDate && day < minDate) || blockedRanges.some((range) => inRange(day, range))) return true;
+      }
+      return false;
+    }];
     const matchers: Matcher[] = blockedRanges.map((range) => ({
       from: range.from,
       to: range.to,
     }));
     if (minDate) matchers.push({ before: minDate });
     return matchers;
-  }, [blockedRanges, minDate]);
+  }, [blockedRanges, minDate, fixedDays]);
 
   const modifiers = React.useMemo(
     () => ({
@@ -237,7 +247,7 @@ export default function DateRangePickerLLL({
                   )}
                 </>
               ) : (
-                "Seleccioná el inicio y el final"
+                fixedDays ? `Elegí el inicio: se seleccionan ${fixedDays} días de corrido` : "Seleccioná el inicio y el final"
               )}
             </p>
           )}
@@ -268,7 +278,13 @@ export default function DateRangePickerLLL({
           onDayClick={(date) => setInspectedDay(toISO(date))}
           mode="range"
           selected={selectedRange}
-          onSelect={(next) => onChange({ from: next?.from, to: next?.to })}
+          onSelect={(next, clicked) => {
+            if (fixedDays) {
+              const end = new Date(clicked);
+              end.setDate(end.getDate() + fixedDays - 1);
+              onChange({ from: clicked, to: end });
+            } else onChange({ from: next?.from, to: next?.to });
+          }}
           disabled={disabled}
           excludeDisabled
           modifiers={modifiers}

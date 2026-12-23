@@ -55,6 +55,7 @@ function DateRange({ row }: { row: HistoryRow }) {
           hasta {formatAR(row.dateTo)}
         </p>
       ) : null}
+      {row.proposedFrom && row.proposedTo && <p className="mt-2 text-xs text-amber-200">Cambio pendiente: {formatAR(row.proposedFrom)} → {formatAR(row.proposedTo)}. Todavía no modifica el saldo.</p>}
     </div>
   );
 }
@@ -76,7 +77,7 @@ export default function BalanceHistory({
           <div>
             <h2 className="text-sm font-semibold">Historial de movimientos</h2>
             <p className="mt-1 text-[12px] text-lll-text-soft">
-              Solicitudes aprobadas y pendientes dentro del período.
+              Consumos y reservas del período, incluidas las fechas futuras. Los cambios pendientes no se descuentan otra vez.
             </p>
           </div>
         </div>

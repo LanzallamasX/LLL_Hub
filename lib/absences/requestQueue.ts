@@ -8,6 +8,11 @@ export function needsOwnerReview(absence: Absence) {
   return absence.status === "pendiente" || Boolean(pendingReschedule(absence));
 }
 
+/** Request workflow status; approved dates remain effective until the change is decided. */
+export function requestStatus(absence: Absence) {
+  return pendingReschedule(absence) ? "pendiente" : absence.status;
+}
+
 export function requestActivityAt(absence: Absence) {
   return pendingReschedule(absence)?.created_at ?? absence.createdAt;
 }

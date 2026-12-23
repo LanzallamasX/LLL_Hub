@@ -132,12 +132,6 @@ function cutoffForYear(year: number) {
   return toISODate(endOfMonth(year, now.getMonth()));
 }
 
-function clampAbsencesThrough<T extends { from: string; to: string }>(items: T[], maxISO: string): T[] {
-  return items
-    .filter((a) => a.from <= maxISO)
-    .map((a) => (a.to > maxISO ? { ...a, to: maxISO } : a));
-}
-
 function visibleMonthIndexes(year: number) {
   const now = new Date();
   const currentYear = now.getFullYear();
@@ -276,6 +270,7 @@ export default function BalancesView({
     const cached = ownerVacationBalanceCache.get(requestKey) ?? null;
     setVacRpc(cached);
     setVacResolved(cached !== null);
+    let active = true;
 
     (async () => {
       try {
@@ -310,15 +305,21 @@ export default function BalancesView({
             data?.granted_current_period == null ? null : Number(data.granted_current_period),
         };
         ownerVacationBalanceCache.set(requestKey, nextBalance);
-        setVacRpc(nextBalance);
+        if (active) setVacRpc(nextBalance);
       } catch (e) {
         console.error("OWNER get_vacation_balance_for_user_at error", e);
-        if (!cached) setVacRpc(null);
+        if (active && !cached) setVacRpc(null);
       } finally {
-        setVacLoading(false);
-        setVacResolved(true);
+        if (active) {
+          setVacLoading(false);
+          setVacResolved(true);
+        }
       }
     })();
+    return () => {
+      active = false;
+      vacRequestKeyRef.current = null;
+    };
   }, [targetUserId, periodAtISO, vacModel, absenceBalanceVersion]);
 
   const statsMap = useMemo(() => {
@@ -403,10 +404,8 @@ export default function BalancesView({
   );
 
   const history = useMemo(() => {
-    const scopedAbsences =
-      month0 === "toDate" ? clampAbsencesThrough(myAbsences, periodAtISO) : myAbsences;
     return buildHistoryRows(
-      scopedAbsences,
+      myAbsences,
       year,
       typeof month0 === "number" ? month0 : undefined,
       {

@@ -17,7 +17,7 @@ import { SectionCard } from "@/components/ui/SectionCard";
 import AbsenceConversation from "@/components/dashboard/AbsenceConversation";
 import AbsenceRescheduling from "@/components/dashboard/AbsenceRescheduling";
 import { findTeamOverlaps } from "@/lib/absences/overlap";
-import { needsOwnerReview, pendingReschedule, sortRequestsByActivity } from "@/lib/absences/requestQueue";
+import { needsOwnerReview, pendingReschedule, requestStatus, sortRequestsByActivity } from "@/lib/absences/requestQueue";
 import PrescriptionLink from "@/components/dashboard/PrescriptionLink";
 import { useAbsences } from "@/contexts/AbsencesContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -120,7 +120,7 @@ export default function OwnerDashboardPageClient() {
 
   const statusCounts = useMemo(
     () => ({
-      approved: absences.filter((absence) => absence.status === "aprobado").length,
+      approved: absences.filter((absence) => requestStatus(absence) === "aprobado").length,
       rejected: absences.filter((absence) => absence.status === "rechazado").length,
     }),
     [absences]
@@ -296,7 +296,7 @@ export default function OwnerDashboardPageClient() {
 
         {absencesError && <p role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">{absencesError}</p>}
         {contentLoaded && visibleItems.map((a) => {
-          const s = statusUI(a.status as AbsenceStatus);
+          const s = statusUI(requestStatus(a));
           const isBusy = busyId === a.id;
           const timeRangeLabel = getAbsenceTimeRangeLabel(a);
           const reschedule = pendingReschedule(a);
@@ -333,7 +333,7 @@ export default function OwnerDashboardPageClient() {
                       >
                         <AppIcon
                           name={
-                            a.status === "pendiente"
+                            requestStatus(a) === "pendiente"
                               ? "clock"
                               : a.status === "aprobado"
                                 ? "check"
@@ -350,6 +350,11 @@ export default function OwnerDashboardPageClient() {
                       {getAbsenceTypeLabel(a.type, a.subtype ?? null)} · {formatAR(a.from)} →{" "}
                       {formatAR(a.to)}
                     </p>
+
+                    {reschedule && <div className="mt-2 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm">
+                      <p className="font-semibold text-amber-200">Nuevas fechas solicitadas: {formatAR(reschedule.date_from)} → {formatAR(reschedule.date_to)}</p>
+                      <p className="mt-1 text-xs text-lll-text-soft">Las fechas de arriba siguen vigentes hasta aprobar este cambio. Pedido: {formatARDateTime(reschedule.created_at)}</p>
+                    </div>}
 
                     {timeRangeLabel ? (
                       <p className="mt-1 flex items-center gap-2 text-[12px] text-lll-text-soft">
@@ -370,7 +375,7 @@ export default function OwnerDashboardPageClient() {
                       Creada: <span className="text-lll-text">{formatARDateTime(a.createdAt)}</span>
                     </p>
 
-                    {a.status !== "pendiente" && a.decidedAt ? (
+                    {!reschedule && a.status !== "pendiente" && a.decidedAt ? (
                       <p className="mt-1 text-[12px] text-lll-text-soft">
                         Resuelto{" "}
                         {a.decidedByProfile?.fullName || a.decidedByProfile?.email ? (

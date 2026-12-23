@@ -18,6 +18,7 @@ import {
   updateAbsenceStatus,
   updateAbsence as dbUpdateAbsence,
   deleteAbsence as dbDeleteAbsence, // ✅ NUEVO
+  requestAbsenceReschedule as dbRequestReschedule,
 } from "@/lib/supabase/absences";
 
 import { buildDeductionFromAbsence } from "@/lib/absenceDeductions";
@@ -54,6 +55,7 @@ type AbsencesContextValue = {
   loadAllAbsences: () => Promise<void>;
 
   createAbsence: (input: CreateAbsenceInput) => Promise<void>;
+  requestReschedule: (absence: Absence, from: string, to: string, reason: string) => Promise<void>;
   updateAbsence: (id: string, input: UpdateAbsenceInput) => Promise<void>;
 
   deleteAbsence: (id: string) => Promise<void>; // ✅ NUEVO
@@ -178,6 +180,13 @@ export function AbsencesProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const requestReschedule = useCallback(async (absence: Absence, from: string, to: string, reason: string) => {
+    const proposal = await dbRequestReschedule(absence, from, to, reason);
+    setAbsences((current) => current.map((item) => item.id === absence.id
+      ? { ...item, reschedules: [...(item.reschedules ?? []).filter((r) => r.id !== proposal.id), proposal] }
+      : item));
+  }, []);
+
   useEffect(() => {
     if (!authUserId) return;
     if (role === "owner" && hasLoadedAllAbsences) return watchAbsenceChanges(loadAllAbsences);
@@ -278,6 +287,7 @@ export function AbsencesProvider({ children }: { children: React.ReactNode }) {
       loadAllAbsences,
 
       createAbsence,
+      requestReschedule,
       updateAbsence,
 
       deleteAbsence, // ✅ NUEVO
@@ -299,6 +309,7 @@ export function AbsencesProvider({ children }: { children: React.ReactNode }) {
       loadMyAbsences,
       loadAllAbsences,
       createAbsence,
+      requestReschedule,
       updateAbsence,
       deleteAbsence,
       approveAbsence,

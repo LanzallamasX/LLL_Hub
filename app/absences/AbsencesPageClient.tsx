@@ -21,6 +21,7 @@ import { useAbsences } from "@/contexts/AbsencesContext";
 import { useAuth } from "@/contexts/AuthContext";
 
 import type { Absence } from "@/lib/supabase/absences";
+import { requestStatus, sortRequestsByActivity } from "@/lib/absences/requestQueue";
 
 // para mostrar ausencias usadas
 import { computeUsageByBalanceKey } from "@/lib/balances/usage";
@@ -156,9 +157,9 @@ export default function AbsencesPageClient() {
   const statusCounts = useMemo(
     () => ({
       total: myAbsences.length,
-      pending: myAbsences.filter((absence) => absence.status === "pendiente").length,
-      approved: myAbsences.filter((absence) => absence.status === "aprobado").length,
-      rejected: myAbsences.filter((absence) => absence.status === "rechazado").length,
+      pending: myAbsences.filter((absence) => requestStatus(absence) === "pendiente").length,
+      approved: myAbsences.filter((absence) => requestStatus(absence) === "aprobado").length,
+      rejected: myAbsences.filter((absence) => requestStatus(absence) === "rechazado").length,
     }),
     [myAbsences]
   );
@@ -167,7 +168,7 @@ export default function AbsencesPageClient() {
     const q = query.trim().toLowerCase();
 
     let items = myAbsences;
-    if (filter !== "todas") items = items.filter((a) => a.status === filter);
+    if (filter !== "todas") items = items.filter((a) => requestStatus(a) === filter);
 
     if (q) {
       items = items.filter((a) => {
@@ -177,7 +178,7 @@ export default function AbsencesPageClient() {
       });
     }
 
-    return [...items].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return sortRequestsByActivity(items);
   }, [myAbsences, filter, query]);
 
   // ✅ ausencias usadas (si tu helper usa “año”, lo hacemos con el año simulado)

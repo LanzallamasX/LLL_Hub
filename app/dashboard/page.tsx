@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 import { toDate00, startOfTodayMs } from "@/lib/date";
 import type { Absence } from "@/lib/supabase/absences";
+import { needsOwnerReview } from "@/lib/absences/requestQueue";
 
 import { computeUsageByBalanceKey } from "@/lib/balances/usage";
 
@@ -271,7 +272,7 @@ function DashboardPageContent() {
   }, [absences, userId]);
 
   const myPendingCount = useMemo(
-    () => myAbsences.filter((a) => a.status === "pendiente").length,
+    () => myAbsences.filter(needsOwnerReview).length,
     [myAbsences]
   );
 

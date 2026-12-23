@@ -221,6 +221,8 @@ export type HistoryRow = {
   unit: PolicyUnit;
   amount: number;
   note?: string | null;
+  proposedFrom?: string;
+  proposedTo?: string;
 };
 
 export function buildHistoryRows(
@@ -256,8 +258,10 @@ export function buildHistoryRows(
 
     rows.push({
       id: a.id,
-      dateFrom: a.from,
-      dateTo: a.to,
+      dateFrom: range.fromISO,
+      dateTo: range.toISO,
+      proposedFrom: a.reschedules?.find((r) => r.status === "pendiente")?.date_from,
+      proposedTo: a.reschedules?.find((r) => r.status === "pendiente")?.date_to,
       type: a.type === "licencia" ? String((a as any).subtype ?? "licencia") : a.type,
       status: a.status,
       balanceKey: policy.deductsFrom,

@@ -17,6 +17,32 @@ const { computeUsageByBalanceKey } = load("lib/balances/usage.ts");
 const { computeBalanceStatsByKey, buildHistoryRows } = load("lib/balances/stats.ts");
 const absence = { id: "remote", userId: "me", userName: "Ana", type: "trabajo_remoto", status: "pendiente", from: "2027-01-04", to: "2027-01-10" };
 
+test("remote end dates include the starting day across months, years and daylight saving", () => {
+  for (const from of ["2026-12-28", "2027-01-28", "2028-02-25", "2027-03-10", "2027-11-01"]) {
+    for (const duration of [7, 15]) assert.equal(remote.remoteWorkDays(from, remote.remoteWorkEnd(from, duration)), duration);
+  }
+  assert.equal(remote.remoteWorkEnd("2026-12-28", 7), "2027-01-03");
+  assert.equal(remote.remoteWorkEnd("2026-12-28", 15), "2027-01-11");
+});
+
+test("balance history dates match the charged period and pending reschedules do not add consumption", () => {
+  const original = { ...absence, type: "vacaciones", status: "aprobado", from: "2026-12-30", to: "2027-01-03" };
+  const pending = { ...original, reschedules: [{ status: "pendiente", date_from: "2027-02-01", date_to: "2027-02-07" }] };
+  const rows = buildHistoryRows([pending], 2027);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].dateFrom, "2027-01-01");
+  assert.equal(rows[0].dateTo, "2027-01-03");
+  assert.equal(rows[0].amount, 1);
+  assert.equal(rows[0].proposedFrom, "2027-02-01");
+  assert.deepEqual(computeBalanceStatsByKey([pending], 2027), computeBalanceStatsByKey([original], 2027));
+  const approved = { ...pending, from: "2027-02-01", to: "2027-02-07", reschedules: [{ ...pending.reschedules[0], status: "aprobado" }] };
+  const updated = buildHistoryRows([approved], 2027);
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].dateFrom, "2027-02-01");
+  assert.equal(updated[0].amount, 5);
+  assert.equal(updated[0].proposedFrom, undefined);
+});
+
 test("seven calendar days consume seven remote days and two Home Office days", () => {
   assert.equal(remote.remoteWorkDays(absence.from, absence.to), 7);
   assert.deepEqual(remote.remoteOfficeDates(absence.from, absence.to), ["2027-01-05", "2027-01-07"]);

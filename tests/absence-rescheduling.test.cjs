@@ -13,6 +13,21 @@ function load(file, imports = {}) {
 }
 const { findTeamOverlaps, findOverlappingAbsence } = load("lib/absences/overlap.ts");
 const current = { id: "a", userId: "u1", from: "2026-12-21", to: "2026-12-23", status: "pendiente" };
+
+test("rescheduling returns the request to pending until the owner decides", () => {
+  const { requestStatus, needsOwnerReview, sortRequestsByActivity } = load("lib/absences/requestQueue.ts");
+  const approved = { ...current, status: "aprobado", createdAt: "2026-12-01", reschedules: [] };
+  const pending = { ...approved, reschedules: [{ status: "pendiente", created_at: "2026-12-23" }] };
+  assert.equal(requestStatus(pending), "pendiente");
+  assert.equal(needsOwnerReview(pending), true);
+  assert.equal(pending.status, "aprobado");
+  assert.equal(sortRequestsByActivity([approved, pending])[0], pending);
+  for (const decision of ["aprobado", "rechazado"]) {
+    const resolved = { ...pending, reschedules: [{ ...pending.reschedules[0], status: decision }] };
+    assert.equal(requestStatus(resolved), "aprobado");
+    assert.equal(needsOwnerReview(resolved), false);
+  }
+});
 test("team warnings include pending/approved colleagues and inclusive boundaries", () => {
   const rows = [current,
     { ...current, id: "own", status: "aprobado" },

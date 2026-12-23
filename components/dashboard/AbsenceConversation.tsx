@@ -113,6 +113,7 @@ export default function AbsenceConversation({ absence, defaultOpen = false }: Pr
   );
   const hasOriginalMessage = Boolean(absence.note || absence.prescriptionPath);
   const visibleCount = messages.length + (hasOriginalMessage ? 1 : 0);
+  const rescheduleCount = absence.reschedules?.length ?? 0;
   const typeLabel = getAbsenceTypeLabel(absence.type, absence.subtype ?? null);
   const timeRangeLabel = getAbsenceTimeRangeLabel(absence);
   const status = statusMeta(absence.status);
@@ -258,7 +259,9 @@ export default function AbsenceConversation({ absence, defaultOpen = false }: Pr
         <div className="min-w-0">
           <p className="text-[12px] font-semibold text-lll-text">Conversación y modificaciones</p>
           <p className="truncate text-[11px] text-lll-text-soft">
-            {visibleCount > 0
+            {rescheduleCount > 0
+              ? `Historial de ${rescheduleCount} ${rescheduleCount === 1 ? "modificación" : "modificaciones"} y mensajes`
+              : visibleCount > 0
               ? `${visibleCount} ${visibleCount === 1 ? "mensaje" : "mensajes"}`
               : "Abrí el historial o agregá contexto"}
           </p>
@@ -397,7 +400,7 @@ export default function AbsenceConversation({ absence, defaultOpen = false }: Pr
                   </div>
                 ) : null}
 
-                <AbsenceRescheduling absence={absence} owner={role === "owner"} />
+                <AbsenceRescheduling absence={absence} owner={role === "owner"} showHistory />
 
                 {loading ? (
                   <div className="space-y-3" role="status" aria-label="Cargando mensajes">
